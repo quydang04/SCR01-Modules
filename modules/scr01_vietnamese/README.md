@@ -1,0 +1,48 @@
+# SCR01 Vietnamese Language Pack (`v1.1.0`)
+
+Systemless KernelSU-Next module adding natural **Samsung One UI-standard Vietnamese (`Tiếng Việt`, `vi-VN`)** localization to **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
+
+Author: **`quydang04`**
+
+## What Is Localized
+
+1. **`MHSHome` (Router Settings & Dashboard)** — *via compact `BSDIFF40` deltas, zero proprietary APKs distributed*:
+   - **Native 5th language option `Tiếng Việt`** inside **Settings → Language** (`LanguageActivity` / `LanguageSettings`).
+   - **Tiện ích (`Shortcuts`) drawer group** right below **Root** with quick shortcut to **Tin nhắn (`Messages`)** (launches `org.fossify.messages` or default messaging app; automatically switches labels between Vietnamese and English).
+   - **602 strings**, **11 label arrays**, and **12 plurals** translated using Samsung One UI Vietnamese terminology (informed by official Samsung strings bundled in SCR01's `MHSWebUI`, `SetupWizardMHS`, and `MHSRestore`).
+   - Fixes Samsung's `DecimalFormat` comma-decimal crash (`NumberFormatException`) in `MainActivity` / `ArcProgress` / `DataUsage` under `vi-VN` by pinning `Locale.Category.FORMAT` to `Locale.US` via `CoreComponentFactory` while keeping display & resources in `vi-VN`.
+   - Full support for both **`scr01_wifi_band_nopopup`** (`MHSHome_nopopup.bsdiff`) and **`scr01_scroot_menu`** (`MHSHome_scroot.bsdiff`) bases.
+2. **`SystemUI` (Quick Settings, Notifications, Keyguard, Battery, Recents)** — *clean `values-vi`-only RRO overlay (`payload/SystemUIViOverlay.apk`, 236 strings)*:
+   - Bind-mounted over `/product/overlay/IconPackRoundedSystemUI/IconPackRoundedSystemUIOverlay.apk` (zero icons/colors/drawables modified; zero conflict with `scr01_overview_bridge` or `scr01_intl_net_icons`).
+3. **`framework-res` (Common Buttons, Power Menu, USB/Tethering/SIM/Storage)** — *clean `values-vi`-only RRO overlay (`payload/FrameworkViOverlay.apk`, 64 strings)*:
+   - Bind-mounted over `/product/overlay/IconPackRoundedAndroid/IconPackRoundedAndroidOverlay.apk` (zero conflict with `scr01_sms_receive`'s `AccentColorCinnamon`).
+
+## Requirements
+
+- Samsung SCR01 (`SM-H412J`) on exact firmware **`SCR01KDU1AVK2`**.
+- [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next with **`scr01_scroot_menu`** active (provides `scbspatch` and the base `MHSHome.apk`).
+- `/system/bin/bzip2` and `/data/adb/ksu/bin/busybox`.
+
+## Usage
+
+1. Install `scr01_vietnamese-v1.1.0.zip` in **KernelSU-Next → Modules → Install** and reboot.
+2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
+
+## Manual Commands (as root)
+
+```sh
+# Apply immediately
+/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_vietnamese/apply.sh
+
+# Roll back (module stays installed)
+/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_vietnamese/rollback.sh
+
+# Roll back and disable across reboots
+/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_vietnamese/rollback.sh --disable
+
+# Roll back and remove on next reboot
+/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_vietnamese/rollback.sh --remove
+
+# Inspect log
+cat /data/adb/modules/scr01_vietnamese/service.log
+```

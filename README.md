@@ -8,6 +8,7 @@ All modules avoid modifying `/system`, `/optics`, or `/prism` directly so **SCRo
 
 | Module ID | Name | Version | Author | Download | Notes |
 | --- | --- | --- | --- | --- | --- |
+| `scr01_vietnamese` | [SCR01 Vietnamese Language Pack (Samsung One UI)](modules/scr01_vietnamese/README.md) | `v1.1.0` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_vietnamese-v1.1.0/scr01_vietnamese-v1.1.0.zip) | Native `Tiếng Việt` (`vi-VN`) in Settings → Language + 602 strings/11 arrays/12 plurals in `MHSHome` + `Tiện ích` (`Tin nhắn`) drawer shortcut + clean `values-vi` RRO overlays for `SystemUI` & `framework-res`. |
 | `scr01_wifi_band_nopopup` | [SCR01 Wi-Fi 2.4GHz/5GHz Direct Switch (No Popup)](modules/scr01_wifi_band_nopopup/README.md) | `v1.0.0` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_wifi_band_nopopup-v1.0.0/scr01_wifi_band_nopopup-v1.0.0.zip) | Switches Wi-Fi hotspot 2.4GHz/5GHz directly without Indoor/Outdoor or OK popups. Pure `bsdiff` delta (~68 KB). |
 | `scr01_intl_net_icons` | [SCR01 International 5G & 4G+ Status Icons](modules/scr01_intl_net_icons/README.md) | `v1.0.0` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_intl_net_icons-v1.0.0/scr01_intl_net_icons-v1.0.0.zip) | 2-state boxed 5G (`5G_CONNECTED` / `5G_AVAILABLE`) & `4G`/`4G+` (CA). Pure `bsdiff` delta (~290 KB), zero Samsung APKs distributed. |
 | `scr01_sms_receive` | [SCR01 SMS Receive](modules/scr01_sms_receive/README.md) | `0.1.4` | `Earrmouth / Aaron` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_sms_receive-v0.1.4/scr01_sms_receive-v0.1.4.zip) | Re-enables SMS send/receive on SCR01 using Fossify Messages + Samsung Cinnamon theme overlay. |
@@ -18,6 +19,7 @@ All modules avoid modifying `/system`, `/optics`, or `/prism` directly so **SCRo
 - Rooted with **[SCRoot](https://github.com/hackintoanetwork/SCRoot)** / **KernelSU-Next** (`/data/adb/ksu/bin/busybox` available).
 - For `scr01_intl_net_icons`: `scr01_overview_bridge` (`0.4.36`, bundled with SCRoot) must be active.
 - For `scr01_wifi_band_nopopup`: `scr01_scroot_menu` (`1.7.28`, bundled with SCRoot) must be active.
+- For `scr01_vietnamese`: `scr01_scroot_menu` must be active (automatically layers on top of `scr01_wifi_band_nopopup` if enabled).
 
 ## Quick Install
 
@@ -46,6 +48,9 @@ python tools/pack.py scr01_intl_net_icons
 Every module ships its own `rollback.sh` to cleanly undo runtime changes without touching system partitions:
 
 ```sh
+# Roll back Vietnamese language pack
+su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_vietnamese/rollback.sh"
+
 # Roll back Wi-Fi band no-popup
 su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_wifi_band_nopopup/rollback.sh"
 
@@ -58,7 +63,7 @@ su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_sms_receive/rollback
 
 ## No Proprietary Firmware Binaries
 
-`scr01_intl_net_icons` and `scr01_wifi_band_nopopup` distribute **only** compact `BSDIFF40` binary deltas (`patch/SystemUI.bsdiff`, `patch/cscfeature.bsdiff`, `patch/MHSHome.bsdiff`) and generate the patched runtime files locally on-device using `scbspatch`. No stock `SystemUI.apk`, `MHSHome.apk`, or `cscfeature.xml` is included in this repository or its release archives.
+`scr01_vietnamese`, `scr01_intl_net_icons`, and `scr01_wifi_band_nopopup` distribute **only** compact `BSDIFF40` binary deltas (`patch/MHSHome_nopopup.bsdiff`, `patch/MHSHome_scroot.bsdiff`, `patch/SystemUI.bsdiff`, `patch/cscfeature.bsdiff`, `patch/MHSHome.bsdiff`) and clean open-source `values-vi`-only RRO overlays (`payload/SystemUIViOverlay.apk`, `payload/FrameworkViOverlay.apk`), generating the patched runtime files locally on-device using `scbspatch`. No stock `SystemUI.apk`, `MHSHome.apk`, or `cscfeature.xml` is included in this repository or its release archives.
 
 ## Credits
 
