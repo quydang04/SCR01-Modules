@@ -1,0 +1,64 @@
+# SCR01-Modules
+
+Collection of systemless **KernelSU-Next** modules for **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
+
+All modules avoid modifying `/system`, `/optics`, or `/prism` directly so **SCRoot** stock hash verification remains intact across reboots.
+
+## Modules
+
+| Module ID | Name | Version | Author | Download | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `scr01_intl_net_icons` | [SCR01 International 5G & 4G+ Status Icons](modules/scr01_intl_net_icons/README.md) | `v1.0.0` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_intl_net_icons-v1.0.0/scr01_intl_net_icons-v1.0.0.zip) | 2-state boxed 5G (`5G_CONNECTED` / `5G_AVAILABLE`) & `4G`/`4G+` (CA). Pure `bsdiff` delta (~290 KB), zero Samsung APKs distributed. |
+| `scr01_sms_receive` | [SCR01 SMS Receive](modules/scr01_sms_receive/README.md) | `0.1.4` | `Earrmouth / Aaron` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_sms_receive-v0.1.4/scr01_sms_receive-v0.1.4.zip) | Re-enables SMS send/receive on SCR01 using Fossify Messages + Samsung Cinnamon theme overlay. |
+
+## Requirements
+
+- Samsung Galaxy 5G Mobile Wi-Fi **SCR01** (`SM-H412J`) on firmware **`SCR01KDU1AVK2`** (exact match).
+- Rooted with **[SCRoot](https://github.com/hackintoanetwork/SCRoot)** / **KernelSU-Next** (`/data/adb/ksu/bin/busybox` available).
+- For `scr01_intl_net_icons`: `scr01_overview_bridge` (`0.4.36`, bundled with SCRoot) must be active.
+
+## Quick Install
+
+### Option 1: KernelSU-Next Manager (Recommended)
+1. Download the `.zip` of the module you want from the table above.
+2. Open **KernelSU-Next → Modules → Install**, choose the `.zip`, and reboot.
+3. Future updates appear directly inside **KernelSU-Next → Modules** via each module's `updateJson`.
+
+### Option 2: ADB (Windows PowerShell)
+```powershell
+.\tools\install-adb.ps1
+```
+
+## Packing Modules from Source
+
+```powershell
+# Pack all modules into dist/ and generate dist/SHA256SUMS
+python tools/pack.py
+
+# Or pack a specific module
+python tools/pack.py scr01_intl_net_icons
+```
+
+## Safety & Rollback
+
+Every module ships its own `rollback.sh` to cleanly undo runtime changes without touching system partitions:
+
+```sh
+# Roll back status bar icons
+su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_intl_net_icons/rollback.sh"
+
+# Roll back SMS module
+su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_sms_receive/rollback.sh"
+```
+
+## No Proprietary Firmware Binaries
+
+`scr01_intl_net_icons` distributes **only** compact `BSDIFF40` binary deltas (`patch/SystemUI.bsdiff` and `patch/cscfeature.bsdiff`) and generates the patched runtime files locally on-device using `scbspatch`. No stock `SystemUI.apk` or `cscfeature.xml` is included in this repository or its release archives.
+
+## Credits
+
+- [SCRoot](https://github.com/hackintoanetwork/SCRoot) & KernelSU-Next (`scbspatch` runtime patcher & root environment)
+- [Earrmouth](https://github.com/earrmouth) / Aaron (`scr01_sms_receive`)
+- [FossifyOrg/Messages](https://github.com/FossifyOrg/Messages) (official SMS client fetched by `scr01_sms_receive`)
+- [OmcTextDecoder](https://github.com/fei-ke/OmcTextDecoder) (Samsung OMC XML encoding format)
+- [bsdiff4](https://github.com/ilanschnell/bsdiff4) (binary delta generation)

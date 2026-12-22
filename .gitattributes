@@ -1,0 +1,9 @@
+*.sh text eol=lf
+module.prop text eol=lf
+skip_mount text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.bsdiff binary
+*.apk binary
