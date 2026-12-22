@@ -1,7 +1,7 @@
 id=scr01_vietnamese
 name=SCR01 Vietnamese Language Pack (Samsung One UI)
-version=v1.1.0
-versionCode=2
+version=v1.1.1
+versionCode=3
 author=quydang04
 description=Adds native Vietnamese (Tiếng Việt) language support to MHSHome, SystemUI, and Android Framework on Samsung SCR01 (SCR01KDU1AVK2) with natural Samsung One UI terminology, plus a Tiện ích (Shortcuts) drawer section below Root for quick access to Tin nhắn (Messages). Compatible with SCRoot, wifi_band_nopopup, intl_net_icons, and sms_receive.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_vietnamese/update.json

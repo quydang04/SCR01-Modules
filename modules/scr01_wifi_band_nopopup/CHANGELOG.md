@@ -1,3 +1,7 @@
+## v1.0.1 (2026-12-22)
+
+- Recognized `scr01_vietnamese`'s combined no-popup + Vietnamese `MHSHome.apk` (`57574f06...`) when fast-mounted early at boot, avoiding unnecessary wait or hash mismatch rollback.
+
 ## v1.0.0
 
 - Initial release for Samsung SCR01 (`SM-H412J`, firmware `SCR01KDU1AVK2`).

@@ -6,14 +6,16 @@ LOCK_FILE=/data/adb/.scr01_vietnamese.lock
 SCROOT_MENU_DIR=/data/adb/modules/scr01_scroot_menu
 SCROOT_MENU_LOG="$SCROOT_MENU_DIR/service.log"
 SCROOT_MENU_LOCK=/data/adb/.scr01_scroot_menu.activation.lock
+SCROOT_HOME_APK="$SCROOT_MENU_DIR/generated/MHSHome.apk"
 PATCHER="$SCROOT_MENU_DIR/bin/scbspatch"
 
 NOPOPUP_DIR=/data/adb/modules/scr01_wifi_band_nopopup
 NOPOPUP_LOG="$NOPOPUP_DIR/service.log"
 NOPOPUP_LOCK=/data/adb/.scr01_wifi_band_nopopup.lock
+NOPOPUP_HOME_APK="$NOPOPUP_DIR/generated/MHSHome.apk"
 
 INTL_ICONS_LOCK=/data/adb/.scr01_intl_net_icons.lock
-SMS_LOCK=/data/adb/scr01_sms_receive_state/lock
+SMS_LOCK=/data/adb/.scr01_sms_receive.lock
 
 EXPECTED_DEVICE=SCR01
 FIRMWARE='KDDI/SCR01_jp_kdi/SCR01:11/RP1A.200720.012/SCR01KDU1AVK2:user/release-keys'
@@ -129,6 +131,7 @@ generate_home_payload() {
     patch_file=$3
     patch_sha_exp=$4
     out_sha_exp=$5
+    base_file=${6:-}
 
     mkdir -p "$GENERATED_DIR" || return 1
     chmod 0700 "$GENERATED_DIR" || return 1
@@ -144,11 +147,17 @@ generate_home_payload() {
             log "fail closed: $patch_file integrity mismatch"
             return 1
         }
-        # Copy active base from init namespace BEFORE bind-mounting to avoid /data shared mount propagation issues
+        # Copy active base BEFORE bind-mounting to avoid /data shared mount propagation issues
         tmp_base="$GENERATED_DIR/.base.apk.$$"
         tmp_out="$GENERATED_DIR/.MHSHome.apk.$$"
         rm -f "$tmp_base" "$tmp_out" "$tmp_out".*.bz2
-        if ! global_exec cp "$TARGET_HOME_APK" "$tmp_base" >> "$LOG_FILE" 2>&1; then
+        if [ -n "$base_file" ] && [ -f "$base_file" ]; then
+            if ! cp "$base_file" "$tmp_base" >> "$LOG_FILE" 2>&1; then
+                rm -f "$tmp_base"
+                log "fail closed: failed to copy base MHSHome.apk from $base_file ($variant)"
+                return 1
+            fi
+        elif ! global_exec cp "$TARGET_HOME_APK" "$tmp_base" >> "$LOG_FILE" 2>&1; then
             rm -f "$tmp_base"
             log "fail closed: failed to copy base MHSHome.apk ($variant)"
             return 1
@@ -207,7 +216,7 @@ bind_home_across_namespaces() {
         case "$cur" in
             "$vi_sha")
                 ;;
-            "$NOPOPUP_HOME_SHA"|"$SCROOT_HOME_SHA")
+            "$STOCK_HOME_SHA"|"$NOPOPUP_HOME_SHA"|"$SCROOT_HOME_SHA")
                 if ! "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s mount --bind "$payload" "$target" >> "$LOG_FILE" 2>&1; then
                     log "fail closed: MHSHome bind failed (pid=$pid)"
                     return 1

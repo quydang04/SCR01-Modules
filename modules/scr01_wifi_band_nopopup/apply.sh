@@ -23,7 +23,7 @@ if scroot_menu_enabled; then
     while [ "$w" -lt 90 ]; do
         [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
         cur_apk=$(global_sha256 "$TARGET_APK")
-        if [ "$cur_apk" = "$PATCHED_HOME_SHA" ]; then
+        if [ "$cur_apk" = "$PATCHED_HOME_SHA" ] || [ "$cur_apk" = "$VI_NOPOPUP_HOME_SHA" ]; then
             break
         fi
         if [ "$cur_apk" = "$SCROOT_HOME_SHA" ] &&
@@ -36,6 +36,12 @@ if scroot_menu_enabled; then
     done
     wait_lock_free "$SCROOT_MENU_LOCK" 30 || { log "fail closed: scr01_scroot_menu lock still held"; exit 1; }
     sleep 2
+fi
+
+cur_apk=$(global_sha256 "$TARGET_APK")
+if [ "$cur_apk" = "$VI_NOPOPUP_HOME_SHA" ]; then
+    log "MHSHome.apk already bind-mounted by scr01_vietnamese (no-popup + Vietnamese active)"
+    exit 0
 fi
 
 # CRITICAL: generate/verify BEFORE bind-mounting because /data uses shared mount propagation

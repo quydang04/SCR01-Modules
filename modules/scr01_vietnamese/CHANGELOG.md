@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1 (2026-12-22)
+- Added early **fast-mount** of the crash-fixed Vietnamese `MHSHome.apk` directly over stock `MHSHome.apk` at boot when cached payload or verified base exists on disk, preventing `scr01_scroot_menu`'s stability watchdog from rolling back due to Samsung's `vi-VN` comma-decimal `NumberFormatException` (`exit=58`).
+- Added stock `MHSHome.apk` fallback handling in Section 1 using verified cached base files (`nopopup` or `scroot`).
+- Bind-mounts and reloads `MHSHome.apk` before waiting on `scr01_intl_net_icons` / `scr01_sms_receive` overlay locks.
+- Fixed `SMS_LOCK` path to `/data/adb/.scr01_sms_receive.lock`.
+
 ## v1.1.0 (2026-12-22)
 - Added expandable **Tiện ích** (`Shortcuts`) group right below **Root** in `MHSHome`'s navigation drawer with a matching One UI vector icon, switching automatically between Vietnamese (`Tiện ích` → `Tin nhắn`) and English (`Shortcuts` → `Messages`).
 - Added **Tin nhắn** (`Messages`) shortcut launching Fossify Messages (`org.fossify.messages`) with fallback to the default `CATEGORY_APP_MESSAGING` app and localized Toast messages if unavailable.

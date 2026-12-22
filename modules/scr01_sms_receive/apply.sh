@@ -194,14 +194,25 @@ for service in volte smsip; do
 done
 
 # One phone restart per boot refreshes the inbound-SMS capability cache. Wait
-# until the home activity is initialized (resumed, paused, stopped or started),
-# not strictly resumed, so screen-off or SCRoot's trace screen does not stall
-# boot for 90s while still avoiding killing phone during home initialization.
+# until the default home activity is initialized (resumed, paused, stopped or
+# started), not strictly resumed, so screen-off, SCRoot's trace screen, or a
+# third-party launcher does not stall boot for 90s while still avoiding killing
+# phone during home initialization.
+default_home_component() {
+    comp=$(run cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null |
+        awk '/\//{c=$0} END{gsub(/\r/,"",c); print c}')
+    case "$comp" in
+        */*) printf '%s\n' "$comp" ;;
+        *) printf '%s\n' 'com.samsung.android.mhshome/.MainActivity' ;;
+    esac
+}
 home_ready() {
-    pidof com.samsung.android.mhshome >/dev/null 2>&1 || return 1
-    run dumpsys activity activities 2>/dev/null | awk '
-    /Resumed.*com\.samsung\.android\.mhshome\/\.MainActivity/ { ok=1; exit }
-    /ActivityRecord\{.*com\.samsung\.android\.mhshome\/\.MainActivity/ { in_home=1; next }
+    comp=$(default_home_component)
+    pkg=${comp%%/*}
+    pidof "$pkg" >/dev/null 2>&1 || return 1
+    run dumpsys activity activities 2>/dev/null | awk -v comp="$comp" '
+    index($0, "Resumed") && index($0, comp) { ok=1; exit }
+    index($0, "ActivityRecord{") && index($0, comp) { in_home=1; next }
     in_home && /^[[:space:]]*(\*[[:space:]]*)?(ActivityRecord|Stack|Task|Display|Hist)\{/ { in_home=0 }
     in_home && /state=(RESUMED|PAUSED|STOPPED|STARTED)([^A-Z_]|$)/ { ok=1; exit }
     END { exit (ok ? 0 : 1) }'

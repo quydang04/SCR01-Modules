@@ -1,3 +1,7 @@
+## 0.1.5 (2026-12-22)
+
+- Dynamic default-`HOME` launcher detection in `home_ready()` so third-party launchers (e.g., Nova Launcher) do not stall boot for 90 seconds before refreshing inbound SMS capability.
+
 ## 0.1.4
 
 - Imported into the `quydang04/SCR01-Modules` monorepo with `updateJson` support for KernelSU-Next in-app updates.

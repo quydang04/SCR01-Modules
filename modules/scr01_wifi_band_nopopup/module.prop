@@ -1,7 +1,7 @@
 id=scr01_wifi_band_nopopup
 name=SCR01 Wi-Fi 2.4GHz/5GHz Direct Switch (No Popup)
-version=v1.0.0
-versionCode=1
+version=v1.0.1
+versionCode=2
 author=quydang04
 description=Removes 2.4GHz/5GHz Indoor-Outdoor/DFS/OK confirmation popups in MHSHome on SCR01 (SCR01KDU1AVK2), compatible with SCRoot.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_wifi_band_nopopup/update.json
