@@ -1,0 +1,1 @@
+Runtime bind-mount only; do not overlay /system via meta-overlayfs.
