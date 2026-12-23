@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.4 (2026-12-23)
+- Renamed the second **Tiện ích** (`Shortcuts`) drawer item in `MHSHome` from **Công cụ mạng** (`NetTool`) to **Đo sóng** (`Signal`) and the third item from **Bật/tắt TTL** (`Toggle TTL`) to **Thay đổi TTL** (`Change TTL`).
+- Changed both NetTool shortcuts to launch **SCR01 NetTool** directly to the matching tab via `open_tab` intent extra (`"signal"` for **Đo sóng**, `"ttl"` for **Thay đổi TTL**) instead of firing a background broadcast.
+
+## v1.1.3 (2026-12-23)
+- Added two new shortcuts under **Tiện ích** (`Shortcuts`) in `MHSHome`'s navigation drawer (below **Tin nhắn** / `Messages`):
+  - **Công cụ mạng** (`NetTool`): launches **SCR01 NetTool** (`com.scr01.nettool`) with localized Toast if not installed.
+  - **Bật/tắt TTL** (`Toggle TTL`): sends explicit broadcast `com.scr01.nettool.ACTION_TOGGLE_TTL` to `com.scr01.nettool.receiver.TtlToggleReceiver` (with `FLAG_INCLUDE_STOPPED_PACKAGES`) for 1-tap TTL toggle directly from `MHSHome`.
+
 ## v1.1.2 (2026-12-23)
 - **Fixed SystemUI crash loop / black screen / `reboot,rescueparty` on reboot**:
   - Previously, when `SystemUIViOverlay` / `FrameworkViOverlay` remained `STATE_ENABLED` across reboots, Android regenerated **stock** `@idmap` files on cold boot. `apply.sh` bind-mounted the Vietnamese overlay APKs over the stock paths and skipped regenerating the idmaps because both overlays already looked enabled — causing `com.android.systemui:drawable/ic_settings` to resolve to string `"Bật"` and crash-loop SystemUI into RescueParty when restarted.

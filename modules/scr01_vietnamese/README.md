@@ -1,4 +1,4 @@
-# SCR01 Vietnamese Language Pack (`v1.1.2`)
+# SCR01 Vietnamese Language Pack (`v1.1.4`)
 
 Systemless KernelSU-Next module adding natural **Samsung One UI-standard Vietnamese (`Tiếng Việt`, `vi-VN`)** localization to **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
 
@@ -8,7 +8,7 @@ Author: **`quydang04`**
 
 1. **`MHSHome` (Router Settings & Dashboard)** — *via compact `BSDIFF40` deltas, zero proprietary APKs distributed*:
    - **Native 5th language option `Tiếng Việt`** inside **Settings → Language** (`LanguageActivity` / `LanguageSettings`).
-   - **Tiện ích (`Shortcuts`) drawer group** right below **Root** with quick shortcut to **Tin nhắn (`Messages`)** (launches `org.fossify.messages` or default messaging app; automatically switches labels between Vietnamese and English).
+   - **Tiện ích (`Shortcuts`) drawer group** right below **Root** with quick shortcuts to **Tin nhắn (`Messages`)** (launches `org.fossify.messages` or default messaging app), **Đo sóng (`Signal`)** (launches `com.scr01.nettool` to the Signal tab), and **Thay đổi TTL (`Change TTL`)** (launches `com.scr01.nettool` directly to the TTL tab); automatically switches labels between Vietnamese and English.
    - **602 strings**, **11 label arrays**, and **12 plurals** translated using Samsung One UI Vietnamese terminology (informed by official Samsung strings bundled in SCR01's `MHSWebUI`, `SetupWizardMHS`, and `MHSRestore`).
    - Fixes Samsung's `DecimalFormat` comma-decimal crash (`NumberFormatException`) in `MainActivity` / `ArcProgress` / `DataUsage` under `vi-VN` by pinning `Locale.Category.FORMAT` to `Locale.US` via `CoreComponentFactory` while keeping display & resources in `vi-VN`.
    - Full support for both **`scr01_wifi_band_nopopup`** (`MHSHome_nopopup.bsdiff`) and **`scr01_scroot_menu`** (`MHSHome_scroot.bsdiff`) bases.
@@ -25,7 +25,7 @@ Author: **`quydang04`**
 
 ## Usage
 
-1. Install `scr01_vietnamese-v1.1.2.zip` in **KernelSU-Next → Modules → Install** and reboot.
+1. Install `scr01_vietnamese-v1.1.4.zip` in **KernelSU-Next → Modules → Install** and reboot.
 2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
 
 ## Manual Commands (as root)
