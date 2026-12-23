@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SCR01 NetTool</string>
+    <string name="root_ok">Có Root</string>
+    <string name="root_missing">Thiếu Root</string>
+    <string name="status_on">Bật</string>
+    <string name="status_off">Tắt</string>
+    <string name="action_apply">Áp dụng</string>
+    <string name="action_disable">Tắt</string>
+    <string name="action_ok">Đóng</string>
+    <string name="action_grant_root">Tự cấp bằng Root</string>
+    <string name="action_request_perm">Cấp quyền</string>
+    <string name="action_enable_location">Bật vị trí</string>
+
+    <!-- Tabs & Menu -->
+    <string name="tab_signal">Đo sóng</string>
+    <string name="tab_ttl">Đổi TTL</string>
+    <string name="cd_refresh">Làm mới</string>
+    <string name="cd_more">Tùy chọn khác</string>
+    <string name="menu_vendor_db">Cơ sở dữ liệu trạm (TAC / eNB)</string>
+    <string name="menu_language">Ngôn ngữ (VI / EN)</string>
+    <string name="menu_theme">Giao diện (Tự động / Tối / Sáng)</string>
+    <string name="menu_root_info">Trạng thái Root</string>
+    <string name="theme_system">Giao diện: Tự động</string>
+    <string name="theme_dark">Giao diện: Tối</string>
+    <string name="theme_light">Giao diện: Sáng</string>
+
+    <!-- Root Help Dialog -->
+    <string name="root_dialog_title">Quyền Root (KernelSU-Next)</string>
+    <string name="root_dialog_body">KernelSU-Next mặc định ẩn quyền su với app mới cài.\n\n1. Mở KernelSU-Next Manager\n2. Vào tab Superuser (Quyền Root)\n3. Bật công tắc cho SCR01 NetTool\n4. Quay lại đây và bấm Làm mới</string>
+    <string name="root_dialog_ok_body">Quyền Superuser đã được cấp và sẵn sàng hoạt động.</string>
+
+    <!-- Signal -->
+    <string name="section_all_cells">Tất cả Cell — 4G / 5G (%1$d)</string>
+    <string name="section_network_details">Chi tiết mạng</string>
+    <string name="section_rsrp_chart">Lịch sử RSRP</string>
+    <string name="no_cells_detected">Đang chờ dữ liệu sóng di động…</string>
+    <string name="chart_collecting">Đang thu thập mẫu…</string>
+    <string name="perm_banner_title">Cần quyền hoặc bật Vị trí</string>
+    <string name="perm_banner_desc">Cần quyền Vị trí và Điện thoại để đọc RSRP, SINR, Band và PCI.</string>
+    <string name="loc_banner_desc">Hãy bật Vị trí để Android trả về thông tin cell đang bắt và lân cận.</string>
+
+    <string name="role_primary">Chính (PCC)</string>
+    <string name="role_primary_short">Chính</string>
+    <string name="role_secondary">Phụ (SCC)</string>
+    <string name="role_secondary_short">Phụ</string>
+    <string name="role_neighbor">Lân cận</string>
+
+    <string name="quality_excellent">Rất tốt</string>
+    <string name="quality_good">Tốt</string>
+    <string name="quality_fair">Trung bình</string>
+    <string name="quality_poor">Yếu</string>
+    <string name="quality_unknown">Chưa rõ</string>
+    <string name="badge_roaming">Chuyển vùng</string>
+
+    <string name="label_signal_prefix">Tín hiệu: %1$s</string>
+    <string name="label_net_mode">Chế độ mạng</string>
+    <string name="label_operator_plmn">Nhà mạng / PLMN</string>
+    <string name="label_sim">SIM</string>
+    <string name="label_total_bw">Băng thông tổng</string>
+    <string name="label_cell_counts">Cell phát hiện</string>
+    <string name="label_data_state">Trạng thái dữ liệu</string>
+    <string name="label_speed">Tốc độ ↓ / ↑</string>
+    <string name="label_mobile_ip">IP Di động</string>
+    <string name="label_hotspot_ip">IP Hotspot</string>
+    <string name="label_vendor_db">Hãng thiết bị (DB)</string>
+    <string name="label_tower_map">Bản đồ trạm</string>
+    <string name="vendor_not_in_db">Chưa có · Chạm để gắn</string>
+    <string name="vendor_db_title">Cơ sở dữ liệu trạm (%1$d mục)</string>
+    <string name="vendor_action_tag">Gắn nhãn trạm hiện tại</string>
+    <string name="vendor_action_import_file">Nhập file JSON / CSV</string>
+    <string name="vendor_action_import_paste">Dán dữ liệu JSON / CSV</string>
+    <string name="vendor_action_export">Xuất file JSON</string>
+    <string name="vendor_action_format">Xem mẫu định dạng JSON / CSV</string>
+    <string name="vendor_action_clear">Xóa toàn bộ DB</string>
+    <string name="vendor_tag_title">Gắn nhãn hãng thiết bị</string>
+    <string name="vendor_tag_no_cell">Chưa có thông tin trạm đang kết nối.</string>
+    <string name="scope_enb">Riêng trạm (eNB)</string>
+    <string name="scope_tac">Cả vùng TAC</string>
+    <string name="label_vendor_name">Hãng thiết bị</string>
+    <string name="hint_vendor">Tên hãng (vd: Ericsson, Nokia, Huawei)</string>
+    <string name="hint_region">Khu vực / Tỉnh (tùy chọn)</string>
+    <string name="hint_note">Ghi chú (tùy chọn)</string>
+    <string name="action_save">Lưu</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="action_import">Nhập</string>
+    <string name="action_manage_db">Quản lý DB</string>
+    <string name="toast_copied_enb_cellmapper">Đã chép eNB %1$s — dán vào ô Tìm trạm trên CellMapper</string>
+    <string name="toast_vendor_saved">Đã lưu %1$s</string>
+    <string name="toast_vendor_required">Vui lòng nhập tên hãng</string>
+    <string name="toast_vendor_imported">Đã nhập %1$d mục (bỏ qua %2$d)</string>
+    <string name="toast_vendor_exported">Đã xuất file JSON</string>
+    <string name="toast_vendor_cleared">Đã xóa dữ liệu DB</string>
+    <string name="toast_vendor_error">Lỗi: %1$s</string>
+    <string name="vendor_clear_confirm">Xóa toàn bộ %1$d mục trong DB cục bộ?</string>
+    <string name="vendor_format_guide">Định dạng CSV:\nplmn,tac,enb,vendor,region,note\n452-02,6165,612761,Nokia,HCM,5G\n452-02,6165,,Ericsson,HCM,Theo TAC\n\nĐịnh dạng JSON:\n[\n  {\"plmn\":\"452-02\",\"tac\":6165,\"enb\":612761,\"vendor\":\"Nokia\",\"region\":\"HCM\"}\n]\n\nThứ tự ưu tiên tra: eNB → TAC → PLMN.\nLưu 100% cục bộ trong bộ nhớ app (an toàn tuyệt đối, không đụng modem).</string>
+    <string name="label_updated">Cập nhật %1$s</string>
+    <string name="label_rsrp">RSRP</string>
+    <string name="label_rsrq">RSRQ</string>
+    <string name="label_sinr">SINR</string>
+    <string name="label_rssi">RSSI</string>
+    <string name="unit_dbm">dBm</string>
+    <string name="unit_db">dB</string>
+
+    <string name="data_connected">Đã kết nối</string>
+    <string name="data_connecting">Đang kết nối</string>
+    <string name="data_suspended">Tạm dừng</string>
+    <string name="data_disconnected">Ngắt kết nối</string>
+
+    <!-- TTL -->
+    <string name="ttl_master_title">Đổi TTL</string>
+    <string name="ttl_master_sub_on">Đang bật • Mức %1$d</string>
+    <string name="ttl_master_sub_off">Đang tắt • Mặc định 64</string>
+    <string name="label_ttl_section">Giá trị TTL</string>
+    <string name="label_ttl_value">Nhập TTL (1–255)</string>
+    <string name="label_mode">Chế độ hoạt động</string>
+    <string name="mode_auto_desc">Tự động (Sysctl + Hotspot)</string>
+    <string name="mode_sysctl_desc">Chỉ Sysctl (máy hiện tại)</string>
+    <string name="mode_hotspot_desc">Chỉ Hotspot (máy phát Wi-Fi)</string>
+    <string name="hint_invalid_ttl">Nhập TTL từ 1 đến 255</string>
+
+    <string name="section_options">Tùy chọn</string>
+    <string name="opt_ipv6_title">IPv6 Hop Limit</string>
+    <string name="opt_ipv6_sub">Đổi luôn Hop Limit cho IPv6</string>
+    <string name="opt_boot_title">Tự áp dụng khi khởi động</string>
+    <string name="opt_boot_sub">Khôi phục TTL sau khi reboot</string>
+    <string name="opt_keepalive_title">Giữ rule tự động</string>
+    <string name="opt_keepalive_sub">Tự áp lại khi mạng đổi/kết nối lại</string>
+    <string name="opt_offload_title">Tắt Tether Offload</string>
+    <string name="opt_offload_sub">Khuyên dùng cho hotspot SCR01</string>
+
+    <string name="section_engine_status">Trạng thái Engine</string>
+    <string name="status_root">Quyền Root</string>
+    <string name="status_ip4_sysctl">IPv4 Sysctl</string>
+    <string name="status_ip6_hl">IPv6 Hop Limit</string>
+    <string name="status_hotspot_engine">Hotspot Engine</string>
+    <string name="status_nfq_daemon">Tiến trình NFQUEUE</string>
+    <string name="status_offload">Tether Offload</string>
+    <string name="backend_native">iptables gốc</string>
+    <string name="backend_nfqueue">NFQUEUE (C)</string>
+    <string name="backend_none">Tắt</string>
+    <string name="state_running">Đang chạy</string>
+    <string name="state_stopped">Đã dừng</string>
+    <string name="state_disabled">Đã tắt</string>
+    <string name="state_default">Mặc định</string>
+
+    <!-- Notification, Tile, Receiver -->
+    <string name="notif_channel_name">Giữ TTL tự động</string>
+    <string name="notif_ttl_active_title">TTL %1$d đang bật</string>
+    <string name="notif_ttl_active_body">Engine: %1$s • Đang giám sát mạng</string>
+    <string name="tile_ttl_label">Đổi TTL</string>
+    <string name="tile_ttl_off">TTL tắt</string>
+    <string name="tile_ttl_default_sub">Mặc định 64</string>
+    <string name="toast_ttl_enabled">Đã bật TTL %1$d (%2$s)</string>
+    <string name="toast_ttl_disabled">Đã tắt TTL (trả về 64)</string>
+    <string name="toast_ttl_error">Lỗi TTL: %1$s</string>
+</resources>

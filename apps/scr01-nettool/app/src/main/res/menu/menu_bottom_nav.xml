@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_signal"
+        android:icon="@drawable/ic_tab_signal"
+        android:title="@string/tab_signal" />
+    <item
+        android:id="@+id/nav_ttl"
+        android:icon="@drawable/ic_tab_ttl"
+        android:title="@string/tab_ttl" />
+</menu>

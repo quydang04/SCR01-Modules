@@ -8,10 +8,16 @@ All modules avoid modifying `/system`, `/optics`, or `/prism` directly so **SCRo
 
 | Module ID | Name | Version | Author | Download | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `scr01_vietnamese` | [SCR01 Vietnamese Language Pack (Samsung One UI)](modules/scr01_vietnamese/README.md) | `v1.1.4` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_vietnamese-v1.1.4/scr01_vietnamese-v1.1.4.zip) | Native `Tiếng Việt` (`vi-VN`) in Settings → Language + 602 strings/11 arrays/12 plurals in `MHSHome` + `Tiện ích` (`Tin nhắn`, `Đo sóng`, `Thay đổi TTL` linking to [SCR01 NetTool](https://github.com/quydang04/scr01-nettool)) + clean `values-vi` RRO overlays for `SystemUI` & `framework-res`. |
+| `scr01_vietnamese` | [SCR01 Vietnamese Language Pack (Samsung One UI)](modules/scr01_vietnamese/README.md) | `v1.1.4` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_vietnamese-v1.1.4/scr01_vietnamese-v1.1.4.zip) | Native `Tiếng Việt` (`vi-VN`) in Settings → Language + 602 strings/11 arrays/12 plurals in `MHSHome` + `Tiện ích` (`Tin nhắn`, `Đo sóng`, `Thay đổi TTL` linking to [SCR01 NetTool](apps/scr01-nettool/README.md)) + clean `values-vi` RRO overlays for `SystemUI` & `framework-res`. |
 | `scr01_wifi_band_nopopup` | [SCR01 Wi-Fi 2.4GHz/5GHz Direct Switch (No Popup)](modules/scr01_wifi_band_nopopup/README.md) | `v1.0.1` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_wifi_band_nopopup-v1.0.1/scr01_wifi_band_nopopup-v1.0.1.zip) | Switches Wi-Fi hotspot 2.4GHz/5GHz directly without Indoor/Outdoor or OK popups. Pure `bsdiff` delta (~68 KB). |
 | `scr01_intl_net_icons` | [SCR01 International 5G & 4G+ Status Icons](modules/scr01_intl_net_icons/README.md) | `v1.0.0` | `quydang04` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_intl_net_icons-v1.0.0/scr01_intl_net_icons-v1.0.0.zip) | 2-state boxed 5G (`5G_CONNECTED` / `5G_AVAILABLE`) & `4G`/`4G+` (CA). Pure `bsdiff` delta (~290 KB), zero Samsung APKs distributed. |
 | `scr01_sms_receive` | [SCR01 SMS Receive](modules/scr01_sms_receive/README.md) | `0.1.5` | `Earrmouth / Aaron` | [Download `.zip`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_sms_receive-v0.1.5/scr01_sms_receive-v0.1.5.zip) | Re-enables SMS send/receive on SCR01 using Fossify Messages + Samsung Cinnamon theme overlay. |
+
+## Companion Apps
+
+| App ID | Name | Version | Author | Download | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `scr01_nettool` | [SCR01 NetTool](apps/scr01-nettool/README.md) | `v1.0.0` | `quydang04` | [Download `.apk`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_nettool-v1.0.0/SCR01-NetTool-v1.0.0.apk) | 4G/5G (SA & NSA) Signal Monitor (`netmonster-core`) + 3-tier Root TTL/Hop Limit Changer with lightweight C `NFQUEUE` daemon (`libttl_nfq.so`) for SCR01's stock `4.14.186` kernel. Integrates with `scr01_vietnamese` **Tiện ích** shortcuts (`Đo sóng` / `Thay đổi TTL`). |
 
 ## Requirements
 
@@ -72,3 +78,5 @@ su -c "/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_sms_receive/rollback
 - [FossifyOrg/Messages](https://github.com/FossifyOrg/Messages) (official SMS client fetched by `scr01_sms_receive`)
 - [OmcTextDecoder](https://github.com/fei-ke/OmcTextDecoder) (Samsung OMC XML encoding format)
 - [bsdiff4](https://github.com/ilanschnell/bsdiff4) (binary delta generation)
+- [mroczis/netmonster-core](https://github.com/mroczis/netmonster-core) (Apache-2.0 cellular signal library powering `SCR01 NetTool`)
+- [aleksey-saenko/TTLChanger](https://github.com/aleksey-saenko/TTLChanger) (design inspiration for the clean-room TTL engine in `SCR01 NetTool`)

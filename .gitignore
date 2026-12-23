@@ -5,3 +5,15 @@ dist/
 *.zip
 __pycache__/
 *.pyc
+**/.gradle/
+**/build/
+**/.cxx/
+**/local.properties
+**/.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+.DS_Store
+Thumbs.db

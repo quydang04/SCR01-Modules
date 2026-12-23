@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingVertical="13dp">
+
+        <!-- Row 1: Tech & Band (left) + quiet role | 4-bar meter + dBm (right) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_cell_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="4G LTE · B3"
+                android:textColor="@color/oneui_accent"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tv_cell_role"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Chính"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="12sp" />
+
+            <com.scr01.nettool.ui.SignalBarsView
+                android:id="@+id/cell_signal_bars"
+                android:layout_width="16dp"
+                android:layout_height="11dp"
+                android:layout_marginStart="8dp" />
+
+            <TextView
+                android:id="@+id/tv_cell_rsrp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:text="-78 dBm"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- Row 2: Frequency / BW / Duplex (left) | Channel (right) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_cell_freq"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:text="1815 MHz · 20 MHz FDD"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_cell_channel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:text="EARFCN 1300"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Row 3: Vertically-aligned flat RF metric columns (no nested boxes) -->
+        <LinearLayout
+            android:id="@+id/row_metrics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/col_m1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_m1_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RSRP"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_m1_val"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="--"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="14.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/col_m2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_m2_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RSRQ"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_m2_val"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="--"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="14.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/col_m3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_m3_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SINR"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_m3_val"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="--"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="14.5sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/col_m4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_m4_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RSSI"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/tv_m4_val"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="--"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="14.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Row 4: Clean Left/Right Technical ID Footer -->
+        <LinearLayout
+            android:id="@+id/row_ids"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_ids_left"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:text="PCI 344 · eNB 612761-12"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/tv_ids_right"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:text="TAC 6165 · CQI 14"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <!-- Optional extra line: full ECI/NCI + TA/distance -->
+        <TextView
+            android:id="@+id/tv_ids_extra"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFeatureSettings="tnum"
+            android:text="ECI 156866828"
+            android:textColor="@color/oneui_text_secondary"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/row_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/oneui_divider" />
+</LinearLayout>

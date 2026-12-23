@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:paddingHorizontal="10dp"
+    android:paddingTop="2dp">
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="5dp"
+        android:layout_weight="50"
+        android:clipToPadding="false"
+        android:paddingBottom="10dp">
+
+        <include
+            android:id="@+id/controls_card"
+            layout="@layout/card_ttl_controls" />
+    </androidx.core.widget.NestedScrollView>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="5dp"
+        android:layout_weight="50"
+        android:clipToPadding="false"
+        android:paddingBottom="10dp">
+
+        <include
+            android:id="@+id/options_card"
+            layout="@layout/card_ttl_options" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

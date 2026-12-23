@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SCR01 NetTool</string>
+    <string name="root_ok">Root OK</string>
+    <string name="root_missing">No Root</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_disable">Disable</string>
+    <string name="action_ok">OK</string>
+    <string name="action_grant_root">Auto-grant via Root</string>
+    <string name="action_request_perm">Grant</string>
+    <string name="action_enable_location">Enable Location</string>
+
+    <!-- Tabs & Menu -->
+    <string name="tab_signal">Signal</string>
+    <string name="tab_ttl">TTL Change</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_more">More options</string>
+    <string name="menu_vendor_db">Tower Vendor DB (TAC / eNB)</string>
+    <string name="menu_language">Language (VI / EN)</string>
+    <string name="menu_theme">Theme (Auto / Dark / Light)</string>
+    <string name="menu_root_info">Root status</string>
+    <string name="theme_system">Theme: Auto</string>
+    <string name="theme_dark">Theme: Dark</string>
+    <string name="theme_light">Theme: Light</string>
+
+    <!-- Root Help Dialog -->
+    <string name="root_dialog_title">Root Access (KernelSU-Next)</string>
+    <string name="root_dialog_body">KernelSU-Next hides su from new apps by default.\n\n1. Open KernelSU-Next Manager\n2. Go to Superuser tab\n3. Enable SCR01 NetTool\n4. Return here and tap Refresh</string>
+    <string name="root_dialog_ok_body">Superuser access is granted and ready.</string>
+
+    <!-- Signal -->
+    <string name="section_all_cells">All Cells — 4G / 5G (%1$d)</string>
+    <string name="section_network_details">Network Details</string>
+    <string name="section_rsrp_chart">RSRP History</string>
+    <string name="no_cells_detected">Waiting for cellular signal…</string>
+    <string name="chart_collecting">Collecting samples…</string>
+    <string name="perm_banner_title">Permissions or Location required</string>
+    <string name="perm_banner_desc">Location and Phone permissions are needed to read RSRP, SINR, Band, and PCI.</string>
+    <string name="loc_banner_desc">Turn on Location so Android can report serving and neighbor cell info.</string>
+
+    <string name="role_primary">Serving (PCC)</string>
+    <string name="role_primary_short">Primary</string>
+    <string name="role_secondary">Secondary (SCC)</string>
+    <string name="role_secondary_short">Secondary</string>
+    <string name="role_neighbor">Neighbor</string>
+
+    <string name="quality_excellent">Excellent</string>
+    <string name="quality_good">Good</string>
+    <string name="quality_fair">Fair</string>
+    <string name="quality_poor">Poor</string>
+    <string name="quality_unknown">Unknown</string>
+    <string name="badge_roaming">Roaming</string>
+
+    <string name="label_signal_prefix">Signal: %1$s</string>
+    <string name="label_net_mode">Network Mode</string>
+    <string name="label_operator_plmn">Operator / PLMN</string>
+    <string name="label_sim">SIM</string>
+    <string name="label_total_bw">Total Bandwidth</string>
+    <string name="label_cell_counts">Detected Cells</string>
+    <string name="label_data_state">Data State</string>
+    <string name="label_speed">Speed ↓ / ↑</string>
+    <string name="label_mobile_ip">Mobile IP</string>
+    <string name="label_hotspot_ip">Hotspot IP</string>
+    <string name="label_vendor_db">Vendor (Local DB)</string>
+    <string name="label_tower_map">Tower Map</string>
+    <string name="vendor_not_in_db">Not in DB · Tap to tag</string>
+    <string name="vendor_db_title">Tower Vendor DB (%1$d entries)</string>
+    <string name="vendor_action_tag">Tag current tower</string>
+    <string name="vendor_action_import_file">Import JSON / CSV file</string>
+    <string name="vendor_action_import_paste">Paste JSON / CSV text</string>
+    <string name="vendor_action_export">Export JSON file</string>
+    <string name="vendor_action_format">View JSON / CSV format</string>
+    <string name="vendor_action_clear">Clear database</string>
+    <string name="vendor_tag_title">Tag Tower Vendor</string>
+    <string name="vendor_tag_no_cell">No active serving cell detected yet.</string>
+    <string name="scope_enb">This eNB / tower</string>
+    <string name="scope_tac">Whole TAC area</string>
+    <string name="label_vendor_name">Equipment Vendor</string>
+    <string name="hint_vendor">Vendor (e.g. Ericsson, Nokia, Huawei)</string>
+    <string name="hint_region">Region / Province (optional)</string>
+    <string name="hint_note">Note (optional)</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_import">Import</string>
+    <string name="action_manage_db">Manage DB</string>
+    <string name="toast_copied_enb_cellmapper">Copied eNB %1$s — paste into CellMapper Tower Search</string>
+    <string name="toast_vendor_saved">Saved %1$s</string>
+    <string name="toast_vendor_required">Enter a vendor name</string>
+    <string name="toast_vendor_imported">Imported %1$d entries (%2$d skipped)</string>
+    <string name="toast_vendor_exported">Exported JSON successfully</string>
+    <string name="toast_vendor_cleared">Vendor DB cleared</string>
+    <string name="toast_vendor_error">Error: %1$s</string>
+    <string name="vendor_clear_confirm">Delete all %1$d entries from local DB?</string>
+    <string name="vendor_format_guide">CSV format:\nplmn,tac,enb,vendor,region,note\n452-02,6165,612761,Nokia,HCMC,5G upgrade\n452-02,6165,,Ericsson,HCMC,TAC fallback\n\nJSON format:\n[\n  {\"plmn\":\"452-02\",\"tac\":6165,\"enb\":612761,\"vendor\":\"Nokia\",\"region\":\"HCMC\"}\n]\n\nLookup priority: eNB → TAC → PLMN.\nStored 100% locally in app storage (safe, zero modem writes).</string>
+    <string name="label_updated">Updated %1$s</string>
+    <string name="label_rsrp">RSRP</string>
+    <string name="label_rsrq">RSRQ</string>
+    <string name="label_sinr">SINR</string>
+    <string name="label_rssi">RSSI</string>
+    <string name="unit_dbm">dBm</string>
+    <string name="unit_db">dB</string>
+
+    <string name="data_connected">Connected</string>
+    <string name="data_connecting">Connecting</string>
+    <string name="data_suspended">Suspended</string>
+    <string name="data_disconnected">Disconnected</string>
+
+    <!-- TTL -->
+    <string name="ttl_master_title">TTL Change</string>
+    <string name="ttl_master_sub_on">Active • Target %1$d</string>
+    <string name="ttl_master_sub_off">Off • Default 64</string>
+    <string name="label_ttl_section">Target TTL</string>
+    <string name="label_ttl_value">Custom TTL (1–255)</string>
+    <string name="label_mode">Engine Mode</string>
+    <string name="mode_auto_desc">Auto (Sysctl + Hotspot)</string>
+    <string name="mode_sysctl_desc">Sysctl only (device traffic)</string>
+    <string name="mode_hotspot_desc">Hotspot only (tethered traffic)</string>
+    <string name="hint_invalid_ttl">Enter TTL between 1 and 255</string>
+
+    <string name="section_options">Options</string>
+    <string name="opt_ipv6_title">IPv6 Hop Limit</string>
+    <string name="opt_ipv6_sub">Also rewrite IPv6 Hop Limit</string>
+    <string name="opt_boot_title">Apply on Boot</string>
+    <string name="opt_boot_sub">Restore TTL after restart</string>
+    <string name="opt_keepalive_title">Keep-Alive Monitor</string>
+    <string name="opt_keepalive_sub">Re-apply rules when network changes</string>
+    <string name="opt_offload_title">Disable Tether Offload</string>
+    <string name="opt_offload_sub">Recommended for SCR01 hotspot</string>
+
+    <string name="section_engine_status">Engine Status</string>
+    <string name="status_root">Root Access</string>
+    <string name="status_ip4_sysctl">IPv4 Sysctl</string>
+    <string name="status_ip6_hl">IPv6 Hop Limit</string>
+    <string name="status_hotspot_engine">Hotspot Engine</string>
+    <string name="status_nfq_daemon">NFQUEUE Daemon</string>
+    <string name="status_offload">Tether Offload</string>
+    <string name="backend_native">iptables Native</string>
+    <string name="backend_nfqueue">NFQUEUE (C)</string>
+    <string name="backend_none">Off</string>
+    <string name="state_running">Running</string>
+    <string name="state_stopped">Stopped</string>
+    <string name="state_disabled">Disabled</string>
+    <string name="state_default">Default</string>
+
+    <!-- Notification, Tile, Receiver -->
+    <string name="notif_channel_name">TTL Keep-Alive</string>
+    <string name="notif_ttl_active_title">TTL %1$d Active</string>
+    <string name="notif_ttl_active_body">Engine: %1$s • Monitoring network</string>
+    <string name="tile_ttl_label">TTL Change</string>
+    <string name="tile_ttl_off">TTL Off</string>
+    <string name="tile_ttl_default_sub">Default 64</string>
+    <string name="toast_ttl_enabled">TTL %1$d enabled (%2$s)</string>
+    <string name="toast_ttl_disabled">TTL disabled (restored 64)</string>
+    <string name="toast_ttl_error">TTL error: %1$s</string>
+</resources>
