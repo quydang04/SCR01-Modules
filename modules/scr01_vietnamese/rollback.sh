@@ -12,6 +12,7 @@ for arg in "$@"; do
 done
 
 lock || exit 1
+trim_log
 log "rollback start (disable=$OPT_DISABLE remove=$OPT_REMOVE)"
 
 # Disable overlays, restart idmap2d, and remove ONLY our two idmap caches (never touch AccentColorCinnamon)

@@ -27,6 +27,26 @@ set_perm "$MODPATH/patch/MHSHome_scroot.bsdiff" 0 0 0644
 set_perm "$MODPATH/payload/SystemUIViOverlay.apk" 0 0 0644
 set_perm "$MODPATH/payload/FrameworkViOverlay.apk" 0 0 0644
 
-ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.4"
+# Seed backup snapshot from current data usage settings and pin sentinel so the
+# very first reboot after install cannot reset user limits back to 15.0 GB.
+DATA_USAGE_KEYS="mhs_data_usage_month_max mhs_data_usage_days_max mhs_data_usage_month_warning_show mhs_data_usage_month_limit_show mhs_data_usage_days_warning_show mhs_data_usage_month_start_billing mhs_data_usage_month_warning_accept mhs_data_usage_month_limit_accept mhs_data_usage_days_warning_accept mhs_data_usage_month_mode mhs_data_usage_days_mode"
+settings put system mhs_ap_version SCR01_KEEP_DATA_USAGE >/dev/null 2>&1 || true
+bak_valid=$(settings get system scr01_bak_mhs_data_usage_valid 2>/dev/null | tr -d '\r\n' || true)
+if [ "$bak_valid" != "1" ]; then
+    seeded=0
+    for k in $DATA_USAGE_KEYS; do
+        cur=$(settings get system "$k" 2>/dev/null | tr -d '\r\n' || true)
+        if [ -n "$cur" ] && [ "$cur" != "null" ]; then
+            settings put system "scr01_bak_$k" "$cur" >/dev/null 2>&1 || true
+            seeded=1
+        fi
+    done
+    if [ "$seeded" = "1" ]; then
+        settings put system scr01_bak_mhs_data_usage_valid 1 >/dev/null 2>&1 || true
+    fi
+fi
+
+ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.5"
 ui_print "- Select Tiếng Việt in Settings -> Language after reboot/apply"
+ui_print "- Persistent MHSHome data usage limits across reboots enabled"
 ui_print "- Pure BSDIFF40 deltas + clean RRO overlays (keeps /system untouched)"

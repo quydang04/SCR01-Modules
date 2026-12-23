@@ -5,6 +5,7 @@ MODDIR=${0%/*}
 [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
 firmware_guard || { log "firmware guard failed"; exit 1; }
 lock || exit 1
+trim_log
 
 log "apply start"
 
@@ -163,6 +164,11 @@ case "$cur_home" in
         exit 1
         ;;
 esac
+
+persist_data_usage_settings
+if [ "$DATA_USAGE_RESTORED" = 1 ]; then
+    need_home_reload=1
+fi
 
 if [ "$need_home_reload" = 1 ]; then
     reload_mhshome

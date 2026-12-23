@@ -42,11 +42,15 @@ STOCK_HOME_SHA=d69adf660a95ff156b02ff2f08e52c0c4acf0bdbb5fa8c3b7c5dd48b96138d45
 SCROOT_HOME_SHA=bb226a5f4b7b2fe86b6f24870798a25c605fa123b4d578a69db51c4d50adf1bd
 NOPOPUP_HOME_SHA=df283ba937aa55df773842ec6dd219cc669178f4395d7a027e9163d4c16ecb07
 
-PATCHED_NOPOPUP_SHA=ed64c5a5278cca5628cc7d096d3f863a643f45e6d952adf5e7b33bfbe04f4a8c
-DELTA_NOPOPUP_SHA=732963f75b8f7de2fa60811be244d446acc194dbd84856eb3bb53ad51483ee90
+PATCHED_NOPOPUP_SHA=fd563de4dc36fcc1eedf189074a425e7f305c6fc3d4da564f57504b12f4605fb
+DELTA_NOPOPUP_SHA=510a4f239e1a69d777758b407becf79692e281a3f2890bb34afe19fa520e3e92
 
-PATCHED_SCROOT_SHA=bdefe5b3d0d388073c7aed6017b9faf82b797b8de9e9fa44b97bb50e3e9ac75e
-DELTA_SCROOT_SHA=077a6a8c9ef3b08cc6f37e902a6095dc4200971ace76c53612f7bab5895ccf0c
+PATCHED_SCROOT_SHA=f61cfd9bf5a0ccedcce1ece8ecfe4add9a7c3b5771fbeeb38aadfc366ed7b8ae
+DELTA_SCROOT_SHA=89c8f7a4ada31820b3a84228c460496eeb9735759344fa0af52cc36beb79435f
+
+DATA_USAGE_SYNC_MARK=/dev/.scr01_data_usage_synced
+DATA_USAGE_AP_SENTINEL=SCR01_KEEP_DATA_USAGE
+DATA_USAGE_KEYS="mhs_data_usage_month_max mhs_data_usage_days_max mhs_data_usage_month_warning_show mhs_data_usage_month_limit_show mhs_data_usage_days_warning_show mhs_data_usage_month_start_billing mhs_data_usage_month_warning_accept mhs_data_usage_month_limit_accept mhs_data_usage_days_warning_accept mhs_data_usage_month_mode mhs_data_usage_days_mode"
 
 # Clean RRO overlays (values-vi only; zero drawables/icons/colors; zero conflict with AccentColorCinnamon)
 SYSUI_RRO_PKG=com.android.theme.icon_pack.rounded.systemui
@@ -74,6 +78,15 @@ OD=/system/bin/od
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
+}
+
+trim_log() {
+    [ -f "$LOG_FILE" ] || return 0
+    lines=$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)
+    if [ "${lines:-0}" -gt 120 ]; then
+        tmp_log="$LOG_FILE.tmp.$$"
+        tail -n 80 "$LOG_FILE" > "$tmp_log" 2>/dev/null && mv -f "$tmp_log" "$LOG_FILE" || rm -f "$tmp_log"
+    fi
 }
 
 global_exec() {
@@ -150,6 +163,7 @@ generate_home_payload() {
 
     mkdir -p "$GENERATED_DIR" || return 1
     chmod 0700 "$GENERATED_DIR" || return 1
+    rm -f "$GENERATED_DIR"/.base.apk.* "$GENERATED_DIR"/.MHSHome.apk.* "$GENERATED_DIR"/*.bz2 "$LOG_FILE".tmp.*
 
     if [ "$(file_sha256 "$PAYLOAD_HOME_APK")" = "$out_sha_exp" ]; then
         log "reusing cached generated MHSHome.apk ($variant)"
@@ -403,4 +417,42 @@ overlay_enabled() {
 
 reload_mhshome() {
     "$TIMEOUT" -k 1s 10s am force-stop "$HOME_PKG" >> "$LOG_FILE" 2>&1 || true
+}
+
+persist_data_usage_settings() {
+    DATA_USAGE_RESTORED=0
+    cur_ap=$(settings get system mhs_ap_version 2>/dev/null | tr -d '\r\n')
+    if [ "$cur_ap" != "$DATA_USAGE_AP_SENTINEL" ]; then
+        settings put system mhs_ap_version "$DATA_USAGE_AP_SENTINEL" >/dev/null 2>&1 || true
+        log "pinned mhs_ap_version=$DATA_USAGE_AP_SENTINEL (was ${cur_ap:-null})"
+    fi
+
+    if [ ! -f "$DATA_USAGE_SYNC_MARK" ]; then
+        valid=$(settings get system scr01_bak_mhs_data_usage_valid 2>/dev/null | tr -d '\r\n')
+        if [ "$valid" = "1" ]; then
+            for k in $DATA_USAGE_KEYS; do
+                bak=$(settings get system "scr01_bak_$k" 2>/dev/null | tr -d '\r\n')
+                cur=$(settings get system "$k" 2>/dev/null | tr -d '\r\n')
+                if [ -n "$bak" ] && [ "$bak" != "null" ] && [ "$bak" != "$cur" ]; then
+                    settings put system "$k" "$bak" >/dev/null 2>&1 || true
+                    log "restored data usage setting $k: ${cur:-null} -> $bak"
+                    DATA_USAGE_RESTORED=1
+                fi
+            done
+        else
+            seeded=0
+            for k in $DATA_USAGE_KEYS; do
+                cur=$(settings get system "$k" 2>/dev/null | tr -d '\r\n')
+                if [ -n "$cur" ] && [ "$cur" != "null" ]; then
+                    settings put system "scr01_bak_$k" "$cur" >/dev/null 2>&1 || true
+                    seeded=1
+                fi
+            done
+            if [ "$seeded" = "1" ]; then
+                settings put system scr01_bak_mhs_data_usage_valid 1 >/dev/null 2>&1 || true
+                log "seeded scr01_bak_mhs_data_usage_* snapshot from current settings"
+            fi
+        fi
+        : > "$DATA_USAGE_SYNC_MARK" 2>/dev/null || true
+    fi
 }

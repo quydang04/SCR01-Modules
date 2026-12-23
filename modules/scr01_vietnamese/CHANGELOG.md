@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.5 (2026-12-23)
+- **Fixed `MHSHome` resetting Data Usage settings (e.g., 150 GB 30-day / 30 GB 3-day limits, warnings, billing cycle day, toggles) back to `15.0 GB` on reboot**:
+  - Suppressed `DataUsageUtils.resetDataUsageSettingsToDefault()` (previously triggered by `SubscriptionChangedListener` whenever SIM slot 0 temporarily reported `null` during cold boot, `com.android.phone` restarts, or Airplane Mode).
+  - Changed both `SubscriptionChangedListener` classes to persist `mhs_ap_version=SCR01_KEEP_DATA_USAGE` instead of `Build.DISPLAY`, blocking stock `MHSHome` from matching and resetting settings during early pre-root cold boot.
+  - Added `DataUsagePersist.saveSnapshot(Context)` hooked into `DataUsageFragmentNew.onEditTextDialogChange()`, `DataUsageFragmentNew.onPause()` (with null guard on `timer`), and `DataUsageStartDateDialog.onDialogClosed()` to mirror all 11 `mhs_data_usage_*` settings to `scr01_bak_*`.
+  - Updated `customize.sh` to seed the initial `scr01_bak_*` snapshot from existing values on install and updated `apply.sh`/`common.sh` to pin `mhs_ap_version=SCR01_KEEP_DATA_USAGE` and restore from `scr01_bak_*` once per boot if any value was overwritten.
+  - Added automatic `service.log` trimming (keeps last 80 lines once above 120) and stale temp-file cleanup in `generated/` to prevent storage/log growth.
+
 ## v1.1.4 (2026-12-23)
 - Renamed the second **Tiện ích** (`Shortcuts`) drawer item in `MHSHome` from **Công cụ mạng** (`NetTool`) to **Đo sóng** (`Signal`) and the third item from **Bật/tắt TTL** (`Toggle TTL`) to **Thay đổi TTL** (`Change TTL`).
 - Changed both NetTool shortcuts to launch **SCR01 NetTool** directly to the matching tab via `open_tab` intent extra (`"signal"` for **Đo sóng**, `"ttl"` for **Thay đổi TTL**) instead of firing a background broadcast.

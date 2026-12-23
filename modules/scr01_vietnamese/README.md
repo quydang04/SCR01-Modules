@@ -1,4 +1,4 @@
-# SCR01 Vietnamese Language Pack (`v1.1.4`)
+# SCR01 Vietnamese Language Pack (`v1.1.5`)
 
 Systemless KernelSU-Next module adding natural **Samsung One UI-standard Vietnamese (`Tiếng Việt`, `vi-VN`)** localization to **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
 
@@ -11,6 +11,7 @@ Author: **`quydang04`**
    - **Tiện ích (`Shortcuts`) drawer group** right below **Root** with quick shortcuts to **Tin nhắn (`Messages`)** (launches `org.fossify.messages` or default messaging app), **Đo sóng (`Signal`)** (launches `com.scr01.nettool` to the Signal tab), and **Thay đổi TTL (`Change TTL`)** (launches `com.scr01.nettool` directly to the TTL tab); automatically switches labels between Vietnamese and English.
    - **602 strings**, **11 label arrays**, and **12 plurals** translated using Samsung One UI Vietnamese terminology (informed by official Samsung strings bundled in SCR01's `MHSWebUI`, `SetupWizardMHS`, and `MHSRestore`).
    - Fixes Samsung's `DecimalFormat` comma-decimal crash (`NumberFormatException`) in `MainActivity` / `ArcProgress` / `DataUsage` under `vi-VN` by pinning `Locale.Category.FORMAT` to `Locale.US` via `CoreComponentFactory` while keeping display & resources in `vi-VN`.
+   - **Persists custom Data Usage settings across reboots** (prevents `MHSHome` from resetting 30-day/3-day max, warning/limit thresholds, billing cycle start day, and toggles back to `15.0 GB` default) by suppressing `resetDataUsageSettingsToDefault()`, pinning `mhs_ap_version=SCR01_KEEP_DATA_USAGE`, snapshotting changes to `scr01_bak_*` via `DataUsagePersist`, and restoring once per boot in `apply.sh`.
    - Full support for both **`scr01_wifi_band_nopopup`** (`MHSHome_nopopup.bsdiff`) and **`scr01_scroot_menu`** (`MHSHome_scroot.bsdiff`) bases.
 2. **`SystemUI` (Quick Settings, Notifications, Keyguard, Battery, Recents)** — *clean `values-vi`-only RRO overlay (`payload/SystemUIViOverlay.apk`, 236 strings)*:
    - Bind-mounted over `/product/overlay/IconPackRoundedSystemUI/IconPackRoundedSystemUIOverlay.apk` (zero icons/colors/drawables modified; zero conflict with `scr01_overview_bridge` or `scr01_intl_net_icons`).
@@ -25,7 +26,7 @@ Author: **`quydang04`**
 
 ## Usage
 
-1. Install `scr01_vietnamese-v1.1.4.zip` in **KernelSU-Next → Modules → Install** and reboot.
+1. Install `scr01_vietnamese-v1.1.5.zip` in **KernelSU-Next → Modules → Install** and reboot.
 2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
 
 ## Manual Commands (as root)
