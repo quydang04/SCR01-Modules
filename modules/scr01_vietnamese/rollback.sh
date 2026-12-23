@@ -14,30 +14,10 @@ done
 lock || exit 1
 log "rollback start (disable=$OPT_DISABLE remove=$OPT_REMOVE)"
 
-# Disable overlays and remove ONLY our two idmap caches (never touch AccentColorCinnamon)
+# Disable overlays, restart idmap2d, and remove ONLY our two idmap caches (never touch AccentColorCinnamon)
 cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
 cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-rm -f "$SYSUI_RRO_IDMAP" "$FW_RRO_IDMAP"
-
-unmount_across_namespaces() {
-    target=$1
-    vi_sha=$2
-    seen_ns=""
-    for pid in $(watched_pids); do
-        nid=$(ns_id "$pid")
-        [ -n "$nid" ] || nid="pid:$pid"
-        case " $seen_ns " in
-            *" $nid "*) continue ;;
-        esac
-        seen_ns="$seen_ns $nid"
-        cur=$(ns_sha256 "$pid" "$target")
-        if [ "$cur" = "$vi_sha" ]; then
-            "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s umount "$target" >/dev/null 2>&1 ||
-                "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s umount -l "$target" >> "$LOG_FILE" 2>&1 || true
-            log "rollback: unmounted $target (pid=$pid)"
-        fi
-    done
-}
+reset_idmap2d
 
 unmount_across_namespaces "$SYSUI_RRO_TARGET" "$SYSUI_RRO_VI_SHA"
 unmount_across_namespaces "$FW_RRO_TARGET" "$FW_RRO_VI_SHA"

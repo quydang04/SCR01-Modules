@@ -1,4 +1,4 @@
-# SCR01 Vietnamese Language Pack (`v1.1.0`)
+# SCR01 Vietnamese Language Pack (`v1.1.2`)
 
 Systemless KernelSU-Next module adding natural **Samsung One UI-standard Vietnamese (`Tiếng Việt`, `vi-VN`)** localization to **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
 
@@ -25,7 +25,7 @@ Author: **`quydang04`**
 
 ## Usage
 
-1. Install `scr01_vietnamese-v1.1.0.zip` in **KernelSU-Next → Modules → Install** and reboot.
+1. Install `scr01_vietnamese-v1.1.2.zip` in **KernelSU-Next → Modules → Install** and reboot.
 2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
 
 ## Manual Commands (as root)

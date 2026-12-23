@@ -67,6 +67,12 @@ if [ "$fast_mount" = 0 ]; then
                grep -q 'success:' "$SCROOT_MENU_LOG" 2>/dev/null; then
                 break
             fi
+            if lock_is_free "$SCROOT_MENU_LOCK" &&
+               [ -f "$SCROOT_MENU_LOG" ] &&
+               grep -qE 'watchdog:|fail closed:' "$SCROOT_MENU_LOG" 2>/dev/null; then
+                log "detected scr01_scroot_menu rollback/failure; proceeding with Vietnamese MHSHome"
+                break
+            fi
             sleep 2
             w=$((w + 2))
         done
@@ -102,7 +108,7 @@ case "$cur_home" in
     "$PATCHED_NOPOPUP_SHA")
         if [ -f "$PAYLOAD_HOME_APK" ]; then
             bind_home_across_namespaces "$PAYLOAD_HOME_APK" "$TARGET_HOME_APK" "$PATCHED_NOPOPUP_SHA" || exit 1
-            need_home_reload=1
+            [ "$HOME_DID_MOUNT" = 1 ] && need_home_reload=1
         else
             log "MHSHome.apk already mounted ($cur_home); payload file absent (skipping re-bind)"
         fi
@@ -110,7 +116,7 @@ case "$cur_home" in
     "$PATCHED_SCROOT_SHA")
         if [ -f "$PAYLOAD_HOME_APK" ]; then
             bind_home_across_namespaces "$PAYLOAD_HOME_APK" "$TARGET_HOME_APK" "$PATCHED_SCROOT_SHA" || exit 1
-            need_home_reload=1
+            [ "$HOME_DID_MOUNT" = 1 ] && need_home_reload=1
         else
             log "MHSHome.apk already mounted ($cur_home); payload file absent (skipping re-bind)"
         fi
@@ -162,61 +168,145 @@ if [ "$need_home_reload" = 1 ]; then
     reload_mhshome
 fi
 
-# Avoid racing other modules' overlay/mount transactions
-wait_lock_free "$INTL_ICONS_LOCK" 30 || log "warning: scr01_intl_net_icons lock still held; continuing"
+# Wait for scr01_overview_bridge and scr01_intl_net_icons so they finish
+# restarting SystemUI BEFORE we touch SystemUI's RRO overlay/idmap.
+if mod_enabled "$OVERVIEW_DIR"; then
+    w=0
+    while [ "$w" -lt 90 ]; do
+        [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+        cur_sysui=$(global_sha256 "$TARGET_SYSUI_APK")
+        if [ "$cur_sysui" = "$SYSUI_OVERVIEW_SHA" ] || [ "$cur_sysui" = "$SYSUI_INTL_SHA" ]; then
+            if lock_is_free "$OVERVIEW_LOCK"; then
+                break
+            fi
+            if [ -f "$OVERVIEW_LOG" ] && grep -qE 'success:|reused' "$OVERVIEW_LOG" 2>/dev/null; then
+                break
+            fi
+        fi
+        if lock_is_free "$OVERVIEW_LOCK" &&
+           [ -f "$OVERVIEW_LOG" ] &&
+           grep -qE 'watchdog:|fail closed:' "$OVERVIEW_LOG" 2>/dev/null; then
+            break
+        fi
+        sleep 2
+        w=$((w + 2))
+    done
+    wait_lock_free "$OVERVIEW_LOCK" 30 || log "warning: scr01_overview_bridge lock still held; continuing"
+fi
+
+if mod_enabled "$INTL_ICONS_DIR"; then
+    w=0
+    while [ "$w" -lt 90 ]; do
+        [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+        cur_sysui=$(global_sha256 "$TARGET_SYSUI_APK")
+        if [ "$cur_sysui" = "$SYSUI_INTL_SHA" ]; then
+            break
+        fi
+        if lock_is_free "$INTL_ICONS_LOCK" &&
+           [ -f "$INTL_ICONS_LOG" ] &&
+           grep -qE 'success:|already active|fail closed:' "$INTL_ICONS_LOG" 2>/dev/null; then
+            break
+        fi
+        sleep 2
+        w=$((w + 2))
+    done
+    wait_lock_free "$INTL_ICONS_LOCK" 30 || log "warning: scr01_intl_net_icons lock still held; continuing"
+fi
+
+# Avoid racing SCR01-SMS-Receive overlay transaction
 wait_lock_free "$SMS_LOCK" 30 || log "warning: scr01_sms_receive lock still held; continuing"
 
 # --- 2. Clean RRO overlays for SystemUI & framework-res (values-vi only) ---
+# Fast idempotent check: skip disable/reset/re-enable ONLY when both APKs are
+# already bind-mounted in init, both overlays are STATE_ENABLED, both @idmap
+# files match our exact VI overlay resources.arsc CRC32, AND drawable lookup is sane.
+if [ "$(global_sha256 "$SYSUI_RRO_TARGET")" = "$SYSUI_RRO_VI_SHA" ] &&
+   [ "$(global_sha256 "$FW_RRO_TARGET")" = "$FW_RRO_VI_SHA" ] &&
+   overlay_enabled "$SYSUI_RRO_PKG" &&
+   overlay_enabled "$FW_RRO_PKG" &&
+   [ "$(idmap_overlay_crc_le "$SYSUI_RRO_IDMAP")" = "$SYSUI_RRO_VI_IDMAP_CRC_LE" ] &&
+   [ "$(idmap_overlay_crc_le "$FW_RRO_IDMAP")" = "$FW_RRO_VI_IDMAP_CRC_LE" ] &&
+   sysui_drawable_sanity_ok; then
+    bind_overlay_across_namespaces "$SYSUI_RRO_PAYLOAD" "$SYSUI_RRO_TARGET" "$SYSUI_RRO_STOCK_SHA" "$SYSUI_RRO_VI_SHA" || {
+        rollback_overlays_safe
+        exit 1
+    }
+    bind_overlay_across_namespaces "$FW_RRO_PAYLOAD" "$FW_RRO_TARGET" "$FW_RRO_STOCK_SHA" "$FW_RRO_VI_SHA" || {
+        rollback_overlays_safe
+        exit 1
+    }
+    log "overlays already active and verified (sysui_crc=$SYSUI_RRO_VI_IDMAP_CRC_LE fw_crc=$FW_RRO_VI_IDMAP_CRC_LE)"
+    log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
+    exit 0
+fi
+
+# Atomic activation to prevent stale stock @idmap from pairing with VI overlay APKs:
+# 1. Disable both overlays BEFORE bind-mounting so no process can load a mismatched pair.
+cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+sleep 1
+
+# 2. Bind-mount VI overlay APKs across all watched namespaces (init PID 1 first).
 if ! bind_overlay_across_namespaces "$SYSUI_RRO_PAYLOAD" "$SYSUI_RRO_TARGET" "$SYSUI_RRO_STOCK_SHA" "$SYSUI_RRO_VI_SHA"; then
     log "fail closed: SystemUIViOverlay bind failed"
+    rollback_overlays_safe
     exit 1
 fi
 if ! bind_overlay_across_namespaces "$FW_RRO_PAYLOAD" "$FW_RRO_TARGET" "$FW_RRO_STOCK_SHA" "$FW_RRO_VI_SHA"; then
     log "fail closed: FrameworkViOverlay bind failed"
+    rollback_overlays_safe
     exit 1
 fi
 
-need_enable_sysui=0
-need_enable_fw=0
-overlay_enabled "$SYSUI_RRO_PKG" || need_enable_sysui=1
-overlay_enabled "$FW_RRO_PKG" || need_enable_fw=1
+# 3. Wait gracefully for idmap2d to exit on its idle timeout and remove our stale
+#    stock @idmap files so Android spawns a clean idmap2d inheriting our bind mounts.
+reset_idmap2d
 
-if [ "$need_enable_sysui" = 1 ] || [ "$need_enable_fw" = 1 ] || [ ! -f "$SYSUI_RRO_IDMAP" ] || [ ! -f "$FW_RRO_IDMAP" ]; then
-    # Try disable->enable first without killing idmap2d (avoids STATE_NO_IDMAP race on back-to-back rollback->apply).
-    cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-    cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+# 4. Enable both overlays and verify both STATE_ENABLED and exact VI idmap CRCs.
+overlays_ok=0
+w=0
+while [ "$w" -lt 3 ]; do
     cmd overlay enable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
     cmd overlay enable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    sleep 1
+    sysui_crc=$(idmap_overlay_crc_le "$SYSUI_RRO_IDMAP")
+    fw_crc=$(idmap_overlay_crc_le "$FW_RRO_IDMAP")
+    if overlay_enabled "$SYSUI_RRO_PKG" &&
+       overlay_enabled "$FW_RRO_PKG" &&
+       [ "$sysui_crc" = "$SYSUI_RRO_VI_IDMAP_CRC_LE" ] &&
+       [ "$fw_crc" = "$FW_RRO_VI_IDMAP_CRC_LE" ]; then
+        overlays_ok=1
+        break
+    fi
+    log "overlay enable attempt $((w + 1)) incomplete (sysui_crc=${sysui_crc:-none} fw_crc=${fw_crc:-none} idmap2d_pid=$(pidof idmap2d 2>/dev/null)); retrying"
+    cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    reset_idmap2d
+    w=$((w + 1))
+done
 
-    if ! overlay_enabled "$SYSUI_RRO_PKG" || ! overlay_enabled "$FW_RRO_PKG" || [ ! -f "$SYSUI_RRO_IDMAP" ] || [ ! -f "$FW_RRO_IDMAP" ]; then
-        # Restart idmap2d so it inherits our bind-mounted init view, then retry disable->enable.
-        reset_idmap2d
-        sleep 2
-        w=0
-        while [ "$w" -lt 4 ]; do
-            cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-            cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-            cmd overlay enable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-            cmd overlay enable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-            if overlay_enabled "$SYSUI_RRO_PKG" && overlay_enabled "$FW_RRO_PKG"; then
-                break
-            fi
-            sleep 2
-            w=$((w + 1))
-        done
-    fi
-    if ! overlay_enabled "$SYSUI_RRO_PKG"; then
-        log "fail closed: $SYSUI_RRO_PKG not STATE_ENABLED after enable"
-        exit 1
-    fi
-    if ! overlay_enabled "$FW_RRO_PKG"; then
-        log "fail closed: $FW_RRO_PKG not STATE_ENABLED after enable"
-        exit 1
-    fi
-    log "overlays enabled: $SYSUI_RRO_PKG, $FW_RRO_PKG"
-else
-    log "overlays already enabled: $SYSUI_RRO_PKG, $FW_RRO_PKG"
+if [ "$overlays_ok" != 1 ]; then
+    log "fail closed: overlays failed CRC/state check (sysui_crc=${sysui_crc:-none} fw_crc=${fw_crc:-none})"
+    rollback_overlays_safe
+    exit 1
 fi
 
+# 5. Post-enable drawable sanity & SystemUI stability watchdog (prevents RescueParty loops).
+if ! sysui_drawable_sanity_ok; then
+    log "fail closed: post-enable drawable sanity failed; rolling back overlays"
+    rollback_overlays_safe
+    exit 1
+fi
+
+sysui_pid_before=$(pidof "$SYSUI_PKG" 2>/dev/null | cut -d' ' -f1)
+sleep 4
+sysui_pid_after=$(pidof "$SYSUI_PKG" 2>/dev/null | cut -d' ' -f1)
+if [ -z "$sysui_pid_after" ] || { [ -n "$sysui_pid_before" ] && [ "$sysui_pid_after" != "$sysui_pid_before" ]; }; then
+    log "watchdog: SystemUI unstable after overlay enable (before=${sysui_pid_before:-none} after=${sysui_pid_after:-none}); rolling back overlays"
+    rollback_overlays_safe
+    exit 1
+fi
+
+log "overlays enabled and verified: $SYSUI_RRO_PKG (crc=$sysui_crc), $FW_RRO_PKG (crc=$fw_crc)"
 log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
 exit 0

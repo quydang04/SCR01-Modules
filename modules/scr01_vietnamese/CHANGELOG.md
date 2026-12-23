@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.2 (2026-12-23)
+- **Fixed SystemUI crash loop / black screen / `reboot,rescueparty` on reboot**:
+  - Previously, when `SystemUIViOverlay` / `FrameworkViOverlay` remained `STATE_ENABLED` across reboots, Android regenerated **stock** `@idmap` files on cold boot. `apply.sh` bind-mounted the Vietnamese overlay APKs over the stock paths and skipped regenerating the idmaps because both overlays already looked enabled — causing `com.android.systemui:drawable/ic_settings` to resolve to string `"Bật"` and crash-loop SystemUI into RescueParty when restarted.
+  - `apply.sh` now waits for `scr01_overview_bridge` and `scr01_intl_net_icons` before touching RRO overlays, verifies exact `idmap2` overlay header CRC values (`ce12ee62` / `e8caf5bb`), disables overlays **before** bind-mounting, waits gracefully for Android 11's `idmap2d` 10s idle exit instead of force-killing it (preventing `IdmapDaemon` `DeadObjectException` / `STATE_NO_IDMAP`), deletes stale stock `@idmap` files before enabling, and runs a post-enable drawable lookup sanity check + SystemUI stability watchdog with automatic safe rollback on failure.
+- Guarded namespace bind/unmount loops against transient exited non-init PIDs (fixes `unexpected overlay hash ()` when a watched process exits mid-loop).
+- Added `com.android.phone` to `watched_pids()` and reused `reset_idmap2d` / `unmount_across_namespaces` in `rollback.sh`.
+- Early-exit from the `scr01_scroot_menu` wait loop if its log reports `watchdog:` / `fail closed:` with lock free (prevents 90s stall when `MHSHome` crashes under `vi-VN`).
+- Only `am force-stop` `MHSHome` when a new bind-mount actually occurred (`HOME_DID_MOUNT=1`).
+
 ## v1.1.1 (2026-12-22)
 - Added early **fast-mount** of the crash-fixed Vietnamese `MHSHome.apk` directly over stock `MHSHome.apk` at boot when cached payload or verified base exists on disk, preventing `scr01_scroot_menu`'s stability watchdog from rolling back due to Samsung's `vi-VN` comma-decimal `NumberFormatException` (`exit=58`).
 - Added stock `MHSHome.apk` fallback handling in Section 1 using verified cached base files (`nopopup` or `scroot`).

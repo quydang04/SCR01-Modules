@@ -14,7 +14,12 @@ NOPOPUP_LOG="$NOPOPUP_DIR/service.log"
 NOPOPUP_LOCK=/data/adb/.scr01_wifi_band_nopopup.lock
 NOPOPUP_HOME_APK="$NOPOPUP_DIR/generated/MHSHome.apk"
 
+INTL_ICONS_DIR=/data/adb/modules/scr01_intl_net_icons
+INTL_ICONS_LOG="$INTL_ICONS_DIR/service.log"
 INTL_ICONS_LOCK=/data/adb/.scr01_intl_net_icons.lock
+OVERVIEW_DIR=/data/adb/modules/scr01_overview_bridge
+OVERVIEW_LOG="$OVERVIEW_DIR/service.log"
+OVERVIEW_LOCK=/data/adb/.scr01_overview_bridge.activation.lock
 SMS_LOCK=/data/adb/.scr01_sms_receive.lock
 
 EXPECTED_DEVICE=SCR01
@@ -23,6 +28,9 @@ FIRMWARE='KDDI/SCR01_jp_kdi/SCR01:11/RP1A.200720.012/SCR01KDU1AVK2:user/release-
 HOME_PKG=com.samsung.android.mhshome
 SYSUI_PKG=com.android.systemui
 TARGET_HOME_APK=/system/priv-app/MHSHome/MHSHome.apk
+TARGET_SYSUI_APK=/system/system_ext/priv-app/SystemUI/SystemUI.apk
+SYSUI_OVERVIEW_SHA=6814f34f7a382ed197b647294ccd166d78556431ec1cb3d914e2736837c6db14
+SYSUI_INTL_SHA=41ee9c8a0bfe67da98d323547b38ace152e2efdf7977cc6b2d88247d7e919479
 
 PATCH_NOPOPUP="$MODDIR/patch/MHSHome_nopopup.bsdiff"
 PATCH_SCROOT="$MODDIR/patch/MHSHome_scroot.bsdiff"
@@ -47,6 +55,7 @@ SYSUI_RRO_PAYLOAD="$MODDIR/payload/SystemUIViOverlay.apk"
 SYSUI_RRO_STOCK_SHA=b0da454bfe03c675bbedb3ec266447830dbc74f8ebbb4cf88a037b31d85e8937
 SYSUI_RRO_VI_SHA=c190544f6c93048d3a67a39d2fbf309ba53e3a77c1fb109c8562f8eca0535ae9
 SYSUI_RRO_IDMAP=/data/resource-cache/product@overlay@IconPackRoundedSystemUI@IconPackRoundedSystemUIOverlay.apk@idmap
+SYSUI_RRO_VI_IDMAP_CRC_LE=ce12ee62
 
 FW_RRO_PKG=com.android.theme.icon_pack.rounded.android
 FW_RRO_TARGET=/product/overlay/IconPackRoundedAndroid/IconPackRoundedAndroidOverlay.apk
@@ -54,12 +63,14 @@ FW_RRO_PAYLOAD="$MODDIR/payload/FrameworkViOverlay.apk"
 FW_RRO_STOCK_SHA=1447a4775d76b0c4a80200a66977f672d81b12043b4d2396982a86e3ebd86e91
 FW_RRO_VI_SHA=07f259c0f2b1ec3a706b4d02d82833099d7ac5a89772cd3750d1fb3e907cf3f3
 FW_RRO_IDMAP=/data/resource-cache/product@overlay@IconPackRoundedAndroid@IconPackRoundedAndroidOverlay.apk@idmap
+FW_RRO_VI_IDMAP_CRC_LE=e8caf5bb
 
 TIMEOUT=/system/bin/timeout
 NSENTER=/system/bin/nsenter
 FLOCK=/system/bin/flock
 SYNC=/system/bin/sync
 BZIP2=/system/bin/bzip2
+OD=/system/bin/od
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
@@ -96,13 +107,17 @@ lock() {
     "$FLOCK" -n 9 || { log "another scr01_vietnamese transaction is running"; return 1; }
 }
 
+lock_is_free() {
+    [ ! -e "$1" ] || ( exec 8< "$1" && "$FLOCK" -n 8 ) 2>/dev/null
+}
+
 wait_lock_free() {
     lf=$1
     max_wait=$2
     [ -e "$lf" ] || return 0
     w=0
     while [ "$w" -lt "$max_wait" ]; do
-        if ( exec 8< "$lf" && "$FLOCK" -n 8 ) 2>/dev/null; then
+        if lock_is_free "$lf"; then
             return 0
         fi
         sleep 1
@@ -117,7 +132,7 @@ mod_enabled() {
 
 watched_pids() {
     out=1
-    for name in zygote zygote64 system_server "$SYSUI_PKG" "$HOME_PKG"; do
+    for name in zygote zygote64 system_server com.android.phone "$SYSUI_PKG" "$HOME_PKG"; do
         for p in $(pidof "$name" 2>/dev/null); do
             out="$out $p"
         done
@@ -204,28 +219,39 @@ bind_home_across_namespaces() {
     target=$2
     vi_sha=$3
     seen_ns=""
-    did_mount=0
+    HOME_DID_MOUNT=0
     for pid in $(watched_pids); do
+        if [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ]; then
+            continue
+        fi
         nid=$(ns_id "$pid")
-        [ -n "$nid" ] || nid="pid:$pid"
+        if [ -z "$nid" ]; then
+            [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
+            nid="pid:$pid"
+        fi
         case " $seen_ns " in
             *" $nid "*) continue ;;
         esac
         seen_ns="$seen_ns $nid"
         cur=$(ns_sha256 "$pid" "$target")
+        if [ -z "$cur" ] && [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ]; then
+            continue
+        fi
         case "$cur" in
             "$vi_sha")
                 ;;
             "$STOCK_HOME_SHA"|"$NOPOPUP_HOME_SHA"|"$SCROOT_HOME_SHA")
                 if ! "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s mount --bind "$payload" "$target" >> "$LOG_FILE" 2>&1; then
+                    [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
                     log "fail closed: MHSHome bind failed (pid=$pid)"
                     return 1
                 fi
                 if [ "$(ns_sha256 "$pid" "$target")" != "$vi_sha" ]; then
+                    [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
                     log "fail closed: MHSHome hash mismatch after bind (pid=$pid)"
                     return 1
                 fi
-                did_mount=1
+                HOME_DID_MOUNT=1
                 ;;
             *)
                 log "fail closed: unexpected MHSHome hash ($cur) at $target (pid=$pid)"
@@ -233,7 +259,7 @@ bind_home_across_namespaces() {
                 ;;
         esac
     done
-    if [ "$did_mount" = 1 ]; then
+    if [ "$HOME_DID_MOUNT" = 1 ]; then
         log "MHSHome.apk bind-mounted across namespaces"
     else
         log "MHSHome.apk already bind-mounted across namespaces"
@@ -259,22 +285,33 @@ bind_overlay_across_namespaces() {
     seen_ns=""
     did_mount=0
     for pid in $(watched_pids); do
+        if [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ]; then
+            continue
+        fi
         nid=$(ns_id "$pid")
-        [ -n "$nid" ] || nid="pid:$pid"
+        if [ -z "$nid" ]; then
+            [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
+            nid="pid:$pid"
+        fi
         case " $seen_ns " in
             *" $nid "*) continue ;;
         esac
         seen_ns="$seen_ns $nid"
         cur=$(ns_sha256 "$pid" "$target")
+        if [ -z "$cur" ] && [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ]; then
+            continue
+        fi
         case "$cur" in
             "$vi_sha")
                 ;;
             "$stock_sha")
                 if ! "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s mount --bind "$payload" "$target" >> "$LOG_FILE" 2>&1; then
+                    [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
                     log "fail closed: overlay bind failed (pid=$pid target=$target)"
                     return 1
                 fi
                 if [ "$(ns_sha256 "$pid" "$target")" != "$vi_sha" ]; then
+                    [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
                     log "fail closed: overlay hash mismatch after bind (pid=$pid target=$target)"
                     return 1
                 fi
@@ -294,16 +331,70 @@ bind_overlay_across_namespaces() {
     return 0
 }
 
-reset_idmap2d() {
-    tries=0
-    while [ "$tries" -lt 5 ]; do
-        pids=$(pidof idmap2d 2>/dev/null)
-        [ -n "$pids" ] || break
-        kill $pids 2>/dev/null
-        sleep 1
-        tries=$((tries + 1))
+unmount_across_namespaces() {
+    target=$1
+    vi_sha=$2
+    seen_ns=""
+    for pid in $(watched_pids); do
+        [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
+        nid=$(ns_id "$pid")
+        if [ -z "$nid" ]; then
+            [ "$pid" != 1 ] && [ ! -d "/proc/$pid" ] && continue
+            nid="pid:$pid"
+        fi
+        case " $seen_ns " in
+            *" $nid "*) continue ;;
+        esac
+        seen_ns="$seen_ns $nid"
+        cur=$(ns_sha256 "$pid" "$target")
+        if [ "$cur" = "$vi_sha" ]; then
+            "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s umount "$target" >/dev/null 2>&1 ||
+                "$NSENTER" -t "$pid" -m -- "$TIMEOUT" -k 1s 10s umount -l "$target" >> "$LOG_FILE" 2>&1 || true
+            log "unmounted $target (pid=$pid)"
+        fi
     done
+}
+
+reset_idmap2d() {
+    # Wait gracefully for Android 11 idmap2d to exit on its 10s idle timeout
+    # so system_server's IdmapDaemon clears mService cleanly (force-killing
+    # idmap2d leaves a dead Binder reference if cmd overlay is retried within 10s).
+    w=0
+    while [ -n "$(pidof idmap2d 2>/dev/null)" ] && [ "$w" -lt 18 ]; do
+        sleep 1
+        w=$((w + 1))
+    done
+    pids=$(pidof idmap2d 2>/dev/null)
+    if [ -n "$pids" ]; then
+        kill $pids 2>/dev/null || true
+        sleep 12
+    fi
     rm -f "$SYSUI_RRO_IDMAP" "$FW_RRO_IDMAP"
+}
+
+idmap_overlay_crc_le() {
+    [ -f "$1" ] || return 1
+    "$OD" -An -tx1 -j 12 -N 4 "$1" 2>/dev/null | tr -d ' \t\r\n'
+}
+
+sysui_drawable_sanity_ok() {
+    val=$("$TIMEOUT" -k 1s 8s cmd overlay lookup "$SYSUI_PKG" "$SYSUI_PKG:drawable/ic_settings" 2>/dev/null | tr -d '\r\n')
+    case "$val" in
+        res/*) return 0 ;;
+        *)
+            log "sanity check failed: $SYSUI_PKG:drawable/ic_settings -> '$val'"
+            return 1
+            ;;
+    esac
+}
+
+rollback_overlays_safe() {
+    log "rolling back Vietnamese RRO overlays safely"
+    cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    reset_idmap2d
+    unmount_across_namespaces "$SYSUI_RRO_TARGET" "$SYSUI_RRO_VI_SHA"
+    unmount_across_namespaces "$FW_RRO_TARGET" "$FW_RRO_VI_SHA"
 }
 
 overlay_enabled() {

@@ -27,6 +27,6 @@ set_perm "$MODPATH/patch/MHSHome_scroot.bsdiff" 0 0 0644
 set_perm "$MODPATH/payload/SystemUIViOverlay.apk" 0 0 0644
 set_perm "$MODPATH/payload/FrameworkViOverlay.apk" 0 0 0644
 
-ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.1"
+ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.2"
 ui_print "- Select Tiếng Việt in Settings -> Language after reboot/apply"
 ui_print "- Pure BSDIFF40 deltas + clean RRO overlays (keeps /system untouched)"
