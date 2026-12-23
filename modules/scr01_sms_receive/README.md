@@ -42,7 +42,7 @@ Allow 2-5 minutes after reboot; an `Active:` line in `/data/adb/scr01_sms_receiv
 - Sending depends on IMS registration (receiving is unaffected); if a broken 5G configuration keeps IMS from registering, re-run the appendix procedure and reboot.
 - The phone process restarts once per boot; mobile data or hotspot may blip for a few seconds.
 - volte being enabled does not imply voice calling works.
-- Roll back before swapping SIM cards.
+- Swapping SIM cards is handled automatically on the next boot (`v0.1.6+` deletes the old owned IMS APN and recreates one matching the new SIM's numeric/protocol).
 
 ## Rollback and uninstall
 

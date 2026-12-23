@@ -1,7 +1,7 @@
 id=scr01_sms_receive
 name=SCR01 SMS Receive
-version=0.1.5
-versionCode=6
+version=0.1.6
+versionCode=7
 author=Earrmouth / Aaron
 description=Adds SMS send and receive to the SCR01 (SCR01KDU1AVK2).
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_sms_receive/update.json

@@ -1,3 +1,8 @@
+## 0.1.6 (2026-12-23)
+
+- Automatic SIM-swap migration: when a different SIM card (e.g., VinaPhone `45202` ↔ Viettel `45204` ↔ MobiFone `45201`) is inserted, `apply.sh` now automatically removes the old owned IMS APN, inserts a fresh IMS APN with the new SIM's `numeric`/`mcc`/`mnc`/`protocol` (`IP` for VinaPhone `45202`, `IPV4V6` for others), refreshes `com.android.phone`, and re-enables `volte`/`smsip` without requiring manual `rollback.sh`.
+- Also reconciles any mismatched owned IMS APN row (e.g., left over from an interrupted migration) automatically.
+
 ## 0.1.5 (2026-12-22)
 
 - Dynamic default-`HOME` launcher detection in `home_ready()` so third-party launchers (e.g., Nova Launcher) do not stall boot for 90 seconds before refreshing inbound SMS capability.

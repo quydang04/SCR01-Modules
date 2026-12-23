@@ -63,9 +63,14 @@ esac
 if [ -n "$sim_numeric" ]; then
     owned=$(get apn_numeric)
     if [ -n "$owned" ] && [ "$owned" != "$sim_numeric" ]; then
-        log 'SIM changed since the owned APN insert; run rollback.sh first'; exit 1
+        log "SIM changed ($owned -> $sim_numeric); migrating owned IMS APN"
+        provider delete --uri "$CARRIERS" --where "name='$APN_NAME' AND apn='ims' AND type='ims'" >/dev/null 2>&1 ||
+            log 'Old owned IMS APN delete failed (non-fatal)'
+        rm -f "$STATE/apn_id" "$STATE/apn_requested" "$STATE/phone_restart_boot"
+        put apn_numeric "$sim_numeric" || exit 1
+    elif [ -z "$owned" ]; then
+        put apn_numeric "$sim_numeric" || exit 1
     fi
-    [ -n "$owned" ] || put apn_numeric "$sim_numeric" || exit 1
 fi
 
 # Mounts: init is bound first so that idmap2d, which the framework respawns
@@ -165,6 +170,13 @@ fi
 # are logged and never abort the run.
 if [ -n "$(get apn_numeric)" ]; then
     rows=$(apn_rows 2>/dev/null) || rows=
+    if printf '%s\n' "$rows" | grep -q '^Row:' && ! apn_id >/dev/null 2>&1; then
+        log 'Owned IMS APN mismatch; replacing for current SIM'
+        provider delete --uri "$CARRIERS" --where "name='$APN_NAME' AND apn='ims' AND type='ims'" >/dev/null 2>&1 ||
+            log 'Mismatched owned IMS APN delete failed (non-fatal)'
+        rm -f "$STATE/apn_id" "$STATE/apn_requested"
+        rows=$(apn_rows 2>/dev/null) || rows=
+    fi
     if ! printf '%s\n' "$rows" | grep -q '^Row:'; then
         mark apn_requested 2>/dev/null
         owned_numeric=$(get apn_numeric)
