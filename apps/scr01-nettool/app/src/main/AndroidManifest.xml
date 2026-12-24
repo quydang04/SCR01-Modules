@@ -58,6 +58,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.scr01.nettool.ACTION_TOGGLE_TTL" />
+                <action android:name="com.scr01.nettool.ACTION_SET_TTL" />
             </intent-filter>
         </receiver>
 
