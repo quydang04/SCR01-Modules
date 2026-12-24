@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Authentic One UI 3.1 Dark -->
+    <color name="oneui_bg">#000000</color>
+    <color name="oneui_card">#171717</color>
+    <color name="oneui_surface_variant">#242424</color>
+    <color name="oneui_accent">#3E91FF</color>
+    <color name="oneui_master_on">#1A2B42</color>
+    <color name="oneui_master_off">#242424</color>
+    <color name="oneui_master_text_on">#5FA8FF</color>
+    <color name="oneui_master_text_off">#F5F5F5</color>
+    <color name="oneui_text_primary">#F5F5F5</color>
+    <color name="oneui_text_secondary">#8E8E8E</color>
+    <color name="oneui_divider">#262626</color>
+    <color name="oneui_warning_bg">#2A2115</color>
+    <color name="oneui_warning_text">#E5B567</color>
+    <color name="oneui_error_text">#E57373</color>
+
+    <!-- Crisp input tokens (Dark AMOLED) -->
+    <color name="oneui_input_bg">#121418</color>
+    <color name="oneui_input_bg_focused">#0D1826</color>
+    <color name="oneui_input_stroke">#333842</color>
+    <color name="oneui_input_hint">#6F7682</color>
+
+    <!-- Calm organic signal colors -->
+    <color name="signal_excellent">#6DD58C</color>
+    <color name="signal_good">#A5D675</color>
+    <color name="signal_fair">#E5B567</color>
+    <color name="signal_poor">#E57373</color>
+    <color name="signal_unknown">#7A7A7A</color>
+
+    <color name="ic_launcher_background">#0D7A6F</color>
+</resources>

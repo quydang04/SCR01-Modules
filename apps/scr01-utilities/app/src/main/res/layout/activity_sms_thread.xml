@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/oneui_bg"
+    android:orientation="vertical">
+
+    <!-- Normal Header -->
+    <LinearLayout
+        android:id="@+id/bar_thread_normal"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:background="@color/oneui_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <ImageButton
+            android:id="@+id/btn_thread_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_back"
+            android:padding="8dp"
+            android:src="@drawable/ic_arrow_back" />
+
+        <TextView
+            android:id="@+id/tv_thread_avatar"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_avatar_circle"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:textColor="@color/oneui_master_text_on"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tv_thread_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="6dp"
+            android:singleLine="true"
+            android:textColor="@color/oneui_text_primary"
+            android:textSize="17sp" />
+
+        <ImageButton
+            android:id="@+id/btn_thread_more"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_more"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_more_vert" />
+    </LinearLayout>
+
+    <!-- Fossify-style Icon Contextual Action Bar -->
+    <LinearLayout
+        android:id="@+id/bar_thread_selection"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:background="@color/oneui_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/btn_msg_sel_close"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_close"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_arrow_back" />
+
+        <TextView
+            android:id="@+id/tv_msg_sel_count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="6dp"
+            android:singleLine="true"
+            android:textColor="@color/oneui_text_primary"
+            android:textSize="17sp" />
+
+        <ImageButton
+            android:id="@+id/btn_msg_sel_all"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/sms_select_all"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_select_all" />
+
+        <ImageButton
+            android:id="@+id/btn_msg_sel_copy"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/sms_action_copy_short"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_copy" />
+
+        <ImageButton
+            android:id="@+id/btn_msg_sel_retry"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/sms_retry_send"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_refresh"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_msg_sel_delete"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_delete"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_delete" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/oneui_divider" />
+
+    <EditText
+        android:id="@+id/et_thread_to"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_composer_pill"
+        android:hint="@string/sms_hint_recipient"
+        android:inputType="phone"
+        android:paddingHorizontal="18dp"
+        android:textColor="@color/oneui_text_primary"
+        android:textColorHint="@color/oneui_input_hint"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_messages"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:overScrollMode="always"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp" />
+
+        <ImageButton
+            android:id="@+id/btn_scroll_bottom"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/bg_scroll_bottom_fab"
+            android:contentDescription="@string/sms_scroll_bottom"
+            android:elevation="4dp"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_arrow_down"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/oneui_divider" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:animateLayoutChanges="true"
+        android:background="@color/oneui_card"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp">
+
+        <TextView
+            android:id="@+id/tv_sms_char_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginBottom="4dp"
+            android:fontFeatureSettings="tnum"
+            android:paddingHorizontal="8dp"
+            android:textColor="@color/oneui_text_secondary"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/et_sms_input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_composer_pill"
+                android:hint="@string/sms_hint_message"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLines="5"
+                android:minHeight="44dp"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="10dp"
+                android:textColor="@color/oneui_text_primary"
+                android:textColorHint="@color/oneui_input_hint"
+                android:textSize="14sp" />
+
+            <ImageButton
+                android:id="@+id/btn_sms_send"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:alpha="0.35"
+                android:background="@drawable/bg_fab_circle"
+                android:contentDescription="@string/sms_btn_send"
+                android:enabled="false"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:scaleX="0.88"
+                android:scaleY="0.88"
+                android:src="@drawable/ic_send" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

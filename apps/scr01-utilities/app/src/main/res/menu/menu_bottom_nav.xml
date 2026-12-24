@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_hardware"
+        android:icon="@drawable/ic_tab_hardware"
+        android:title="@string/tab_hardware" />
+    <item
+        android:id="@+id/nav_sms"
+        android:icon="@drawable/ic_tab_sms"
+        android:title="@string/tab_sms" />
+    <item
+        android:id="@+id/nav_files"
+        android:icon="@drawable/ic_tab_files"
+        android:title="@string/tab_files" />
+    <item
+        android:id="@+id/nav_tweaks"
+        android:icon="@drawable/ic_tab_tweaks"
+        android:title="@string/tab_tweaks" />
+</menu>

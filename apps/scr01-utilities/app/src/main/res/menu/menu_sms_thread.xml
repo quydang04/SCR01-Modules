@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_thread_select"
+        android:title="@string/sms_menu_select_msgs" />
+    <item
+        android:id="@+id/menu_thread_pin"
+        android:title="@string/sms_menu_pin" />
+    <item
+        android:id="@+id/menu_thread_mark_unread"
+        android:title="@string/sms_menu_mark_unread" />
+    <item
+        android:id="@+id/menu_thread_copy_sender"
+        android:title="@string/sms_menu_copy_sender" />
+    <item
+        android:id="@+id/menu_thread_delete"
+        android:title="@string/sms_menu_delete_thread" />
+</menu>
