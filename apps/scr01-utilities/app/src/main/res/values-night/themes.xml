@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SCR01Utilities" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/oneui_accent</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="android:windowBackground">@color/oneui_bg</item>
+        <item name="android:statusBarColor">@color/oneui_bg</item>
+        <item name="android:navigationBarColor">@color/oneui_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="colorSurface">@color/oneui_card</item>
+        <item name="colorOnSurface">@color/oneui_text_primary</item>
+    </style>
+
+    <style name="OneUiSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@android:color/white</item>
+        <item name="trackTint">@color/switch_track_tint</item>
+        <item name="trackDecorationTint">@android:color/transparent</item>
+    </style>
+</resources>

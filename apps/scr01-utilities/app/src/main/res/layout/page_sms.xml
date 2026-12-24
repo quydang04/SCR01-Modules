@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Edge-to-Edge Fossify-style Contextual Action Bar (replaces app top_bar) -->
+        <LinearLayout
+            android:id="@+id/bar_sms_selection"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@color/oneui_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btn_sms_sel_close"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_close"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_arrow_back" />
+
+            <TextView
+                android:id="@+id/tv_sms_sel_count"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="6dp"
+                android:singleLine="true"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="17sp" />
+
+            <ImageButton
+                android:id="@+id/btn_sms_sel_all"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/sms_select_all"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_select_all" />
+
+            <ImageButton
+                android:id="@+id/btn_sms_sel_pin"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/sms_action_pin"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_pin" />
+
+            <ImageButton
+                android:id="@+id/btn_sms_sel_delete"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_delete"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_delete" />
+
+            <ImageButton
+                android:id="@+id/btn_sms_sel_more"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cd_more"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_more_vert" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="4dp">
+
+            <!-- Search Bar with Clear Button -->
+            <FrameLayout
+                android:id="@+id/layout_sms_search_bar"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp">
+
+                <EditText
+                    android:id="@+id/et_sms_search"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_input_field"
+                    android:hint="@string/sms_search_hint"
+                    android:inputType="text"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="40dp"
+                    android:singleLine="true"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textColorHint="@color/oneui_input_hint"
+                    android:textSize="13.5sp" />
+
+                <TextView
+                    android:id="@+id/btn_sms_search_clear"
+                    android:layout_width="36dp"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/sms_clear_search"
+                    android:gravity="center"
+                    android:text="×"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="20sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <!-- Compact Mark-All-Read Pill when unread > 0 -->
+            <TextView
+                android:id="@+id/tv_sms_mark_all_read"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_gravity="end"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_oneui_chip_active"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:textColor="@color/oneui_accent"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <!-- Full-Height Conversations Card -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginBottom="10dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_oneui_card">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_sms_threads"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="76dp" />
+
+                <LinearLayout
+                    android:id="@+id/tv_sms_empty"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/sms_empty"
+                        android:textColor="@color/oneui_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Thumb-Friendly Circular Compose FAB -->
+    <ImageButton
+        android:id="@+id/fab_sms_compose"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="22dp"
+        android:background="@drawable/bg_fab_circle"
+        android:contentDescription="@string/sms_btn_compose"
+        android:elevation="4dp"
+        android:padding="15dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_compose_sms" />
+</FrameLayout>

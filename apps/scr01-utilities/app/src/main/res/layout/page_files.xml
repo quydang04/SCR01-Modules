@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="4dp">
+
+    <!-- Compact /data Storage Card -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_oneui_card"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
+
+        <TextView
+            android:id="@+id/tv_files_storage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:text="--"
+            android:textColor="@color/oneui_text_primary"
+            android:textSize="12.5sp" />
+
+        <ProgressBar
+            android:id="@+id/pb_files_storage"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progressDrawable="@drawable/bg_progress_bar" />
+    </LinearLayout>
+
+    <!-- Quick Jump Chips -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingVertical="7dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/chip_sdcard" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="13dp" android:text="@string/files_chip_internal" android:textColor="@color/oneui_accent" android:textSize="12.5sp" />
+            <TextView android:id="@+id/chip_download" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="13dp" android:text="@string/files_chip_download" android:textColor="@color/oneui_text_primary" android:textSize="12.5sp" />
+            <TextView android:id="@+id/chip_adb" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="13dp" android:text="@string/files_chip_adb" android:textColor="@color/oneui_text_primary" android:textSize="12.5sp" />
+            <TextView android:id="@+id/chip_modules" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="13dp" android:text="@string/files_chip_modules" android:textColor="@color/oneui_text_primary" android:textSize="12.5sp" />
+            <TextView android:id="@+id/chip_root" android:layout_width="wrap_content" android:layout_height="34dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="13dp" android:text="@string/files_chip_root" android:textColor="@color/oneui_text_primary" android:textSize="12.5sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Path & Toolbar Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_oneui_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="4dp">
+
+        <ImageButton
+            android:id="@+id/btn_files_up"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_back"
+            android:padding="8dp"
+            android:src="@drawable/ic_arrow_back" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <TextView
+                android:id="@+id/tv_files_path"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="6dp"
+                android:singleLine="true"
+                android:text="/sdcard"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="13sp" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/btn_files_sort"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_oneui_chip"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="@string/files_btn_sort"
+            android:textColor="@color/oneui_text_primary"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/btn_files_add"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_oneui_chip_active"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:text="@string/files_btn_new"
+            android:textColor="@color/oneui_accent"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Search Filter -->
+    <EditText
+        android:id="@+id/et_files_filter"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_input_field"
+        android:hint="@string/files_search_hint"
+        android:inputType="text"
+        android:paddingHorizontal="14dp"
+        android:singleLine="true"
+        android:textColor="@color/oneui_text_primary"
+        android:textColorHint="@color/oneui_input_hint"
+        android:textSize="13sp" />
+
+    <!-- Clipboard / Selection Action Bar (Scrollable so never squished on 720px) -->
+    <LinearLayout
+        android:id="@+id/bar_files_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="7dp"
+        android:background="@drawable/bg_oneui_master_bar_on"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_files_action_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/oneui_master_text_on"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:id="@+id/btn_act_clear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:text="@string/action_clear"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/btn_act_copy" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:gravity="center" android:paddingHorizontal="12dp" android:text="@string/action_copy" android:textColor="@color/oneui_accent" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/btn_act_move" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:gravity="center" android:paddingHorizontal="12dp" android:text="@string/action_move" android:textColor="@color/oneui_accent" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/btn_act_zip" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:gravity="center" android:paddingHorizontal="12dp" android:text="@string/action_compress" android:textColor="@color/oneui_accent" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/btn_act_delete" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:gravity="center" android:paddingHorizontal="12dp" android:text="@string/action_delete" android:textColor="@color/oneui_error_text" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/btn_act_paste" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_oneui_chip_active" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/action_paste" android:textColor="@color/oneui_accent" android:textSize="12sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <!-- File List Card -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="10dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_oneui_card">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_files"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingVertical="4dp" />
+
+        <TextView
+            android:id="@+id/tv_files_empty"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/files_empty"
+            android:textColor="@color/oneui_text_secondary"
+            android:textSize="13.5sp"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/pb_files"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

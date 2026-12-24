@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- Quick Category Filter Chips (Calm One UI 3.1) -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/chip_tw_all" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/tw_chip_all" android:textColor="@color/oneui_accent" android:textSize="13sp" />
+            <TextView android:id="@+id/chip_tw_net" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/tw_chip_net" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+            <TextView android:id="@+id/chip_tw_power" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/tw_chip_power" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+            <TextView android:id="@+id/chip_tw_tg" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/tw_chip_tg" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+            <TextView android:id="@+id/chip_tw_sys" android:layout_width="wrap_content" android:layout_height="34dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/tw_chip_sys" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingBottom="18dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- GROUP 1: Network, Data Usage & Hotspot -->
+            <LinearLayout
+                android:id="@+id/group_tw_net"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_network" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                        <TextView android:id="@+id/tv_tw_net_summary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                        <TextView android:id="@+id/tv_tw_ttl_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:paddingHorizontal="9dp" android:paddingVertical="3dp" android:text="OFF" android:textColor="@color/oneui_text_secondary" android:textSize="11sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_tw_ttl_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="TTL: --" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:lineSpacingExtra="2dp" android:text="@string/tw_ttl_helper" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_ttl_off" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_ttl_off" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+                        <TextView android:id="@+id/btn_ttl_64" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="64" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+                        <TextView android:id="@+id/btn_ttl_65" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="65" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+                        <TextView android:id="@+id/btn_ttl_128" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="128" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_safe_reconnect" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_reconnect" android:textColor="@color/oneui_text_primary" android:textSize="12.5sp" />
+                        <TextView android:id="@+id/btn_open_nettool" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_open_nettool" android:textColor="@color/oneui_accent" android:textSize="12.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_data" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <TextView android:id="@+id/tv_data_cycle" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                    <ProgressBar android:id="@+id/pb_data_usage" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="8dp" android:max="100" android:progressDrawable="@drawable/bg_progress_bar" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tw_data_today_lbl" android:textColor="@color/oneui_text_secondary" android:textSize="11.5sp" />
+                            <TextView android:id="@+id/tv_data_today_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="13.5sp" />
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.3" android:gravity="end" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tw_data_speed_lbl" android:textColor="@color/oneui_text_secondary" android:textSize="11.5sp" />
+                            <TextView android:id="@+id/tv_data_speed_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <TextView android:id="@+id/btn_data_config" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="12dp" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_data_config" android:textColor="@color/oneui_accent" android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_hotspot" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <TextView android:id="@+id/tv_hotspot_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="13.5sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_softap_config" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:layout_weight="1.2" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_softap_edit" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                        <TextView android:id="@+id/btn_unblock_all" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_unblock_all" android:textColor="@color/oneui_error_text" android:textSize="12sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="12dp" android:background="@color/oneui_divider" />
+                    <TextView android:id="@+id/tv_clients_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:lineSpacingExtra="2dp" android:text="@string/tw_clients_hint" android:textColor="@color/oneui_text_secondary" android:textSize="11.5sp" />
+                    <LinearLayout android:id="@+id/clients_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical" />
+                    <TextView android:id="@+id/tv_clients_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:text="@string/tw_clients_empty" android:textColor="@color/oneui_text_secondary" android:textSize="12.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- GROUP 2: Battery Protection & Thermal Guard -->
+            <LinearLayout
+                android:id="@+id/group_tw_power"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_charging" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                        <TextView android:id="@+id/tv_charge_status" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:text="--" android:textColor="@color/oneui_text_primary" android:textSize="13.5sp" />
+                        <TextView android:id="@+id/tv_charge_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_badge_ok" android:fontFamily="sans-serif-medium" android:paddingHorizontal="9dp" android:paddingVertical="3dp" android:text="--" android:textColor="@color/signal_excellent" android:textSize="10.5sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tv_charge_temps" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:fontFeatureSettings="tnum" android:text="--" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tv_store_mode_warn" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_warning_card" android:padding="10dp" android:text="@string/tw_store_mode_warn" android:textColor="@color/oneui_warning_text" android:textSize="11.5sp" android:visibility="gone" />
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="10dp" android:background="@color/oneui_divider" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="58dp" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="12dp">
+                            <TextView android:id="@+id/tv_cutoff_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:lineSpacingExtra="2dp" android:text="@string/tw_cutoff_sub" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_charge_cutoff" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/oneui_divider" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="58dp" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="12dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="@string/tw_thermal_title" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:lineSpacingExtra="2dp" android:text="@string/tw_thermal_sub" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_thermal_guard" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_charge_thresholds" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_charge_thresholds" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                        <TextView android:id="@+id/btn_charge_reset" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1.2" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_charge_reset" android:textColor="@color/oneui_accent" android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- GROUP 3: Telegram Bot -->
+            <LinearLayout
+                android:id="@+id/group_tw_tg"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_telegram" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="48dp" android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="@string/tw_tg_title" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:id="@+id/tv_tg_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tw_tg_disabled" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_tg_enabled" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_tg_config" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="6dp" android:layout_weight="1.2" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_tg_config" android:textColor="@color/oneui_accent" android:textSize="12sp" />
+                        <TextView android:id="@+id/btn_tg_mode" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_tg_mode_push" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                        <TextView android:id="@+id/btn_tg_log" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_tg_log" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- GROUP 4: System, USB/AdBlock, Screen/Power, ADB & KSU Modules -->
+            <LinearLayout
+                android:id="@+id/group_tw_sys"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_usb_adblock" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="10dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="58dp" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="12dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="@string/tw_usb_title" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:id="@+id/tv_usb_state" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:lineSpacingExtra="2dp" android:text="--" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_auto_usb" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/oneui_divider" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="60dp" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="12dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="@string/tw_adblock_title" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:id="@+id/tv_adblock_note" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:lineSpacingExtra="2dp" android:text="--" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_adblock" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_screen" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+                    <TextView android:id="@+id/btn_screen_sleep" android:layout_width="match_parent" android:layout_height="42dp" android:background="@drawable/bg_oneui_chip_active" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_sleep" android:textColor="@color/oneui_accent" android:textSize="14sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_restart_home" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_restart_home" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                        <TextView android:id="@+id/btn_restart_sysui" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_restart_sysui" android:textColor="@color/oneui_text_primary" android:textSize="12sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btn_reboot" android:layout_width="0dp" android:layout_height="38dp" android:layout_marginEnd="8dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_reboot" android:textColor="@color/oneui_warning_text" android:textSize="12.5sp" />
+                        <TextView android:id="@+id/btn_shutdown" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_oneui_chip" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="@string/tw_btn_shutdown" android:textColor="@color/oneui_error_text" android:textSize="12.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_debug" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="10dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="56dp" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="12dp">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="@string/tw_adb_wifi_title" android:textColor="@color/oneui_text_primary" android:textSize="14sp" />
+                            <TextView android:id="@+id/tv_adb_wifi_addr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:fontFeatureSettings="tnum" android:lineSpacingExtra="2dp" android:text="@string/tw_adb_wifi_off" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_adb_wifi" style="@style/OneUiSwitch" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:fontFamily="sans-serif-medium" android:paddingHorizontal="16dp" android:text="@string/tw_section_modules" android:textColor="@color/oneui_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:id="@+id/ksu_modules_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_oneui_card" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="8dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

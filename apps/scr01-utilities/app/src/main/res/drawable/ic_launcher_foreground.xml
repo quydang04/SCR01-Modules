@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle circular soft backing inside safe zone -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
+
+    <!-- Precision Hex Utility Ring (distinct SCR01 Utilities emblem) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26 L77,39.5 L77,68.5 L54,82 L31,68.5 L31,39.5 Z M54,34 L38,43.5 L38,64.5 L54,74 L70,64.5 L70,43.5 Z" />
+
+    <!-- Inner Microchip / Control Core -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M45,45 h18 a2,2 0 0,1 2,2 v14 a2,2 0 0,1 -2,2 h-18 a2,2 0 0,1 -2,-2 v-14 a2,2 0 0,1 2,-2 Z M48,49 v10 h12 v-10 Z" />
+
+    <!-- Symmetric Core Pins (Top / Bottom / Left / Right) -->
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M49,40 h3 v4 h-3 z M56,40 h3 v4 h-3 z M49,64 h3 v4 h-3 z M56,64 h3 v4 h-3 z M39,49 h3 v3 h-3 z M39,56 h3 v3 h-3 z M66,49 h3 v3 h-3 z M66,56 h3 v3 h-3 z" />
+
+    <!-- Center status dot -->
+    <path
+        android:fillColor="#FF7CF2E1"
+        android:pathData="M54,51 A3,3 0 1,0 54,57 A3,3 0 1,0 54,51 Z" />
+</vector>

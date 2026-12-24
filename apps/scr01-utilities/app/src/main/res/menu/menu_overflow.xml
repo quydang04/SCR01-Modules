@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_language"
+        android:title="@string/menu_language" />
+    <item
+        android:id="@+id/menu_theme"
+        android:title="@string/menu_theme" />
+    <item
+        android:id="@+id/menu_sms_ims"
+        android:title="@string/menu_sms_ims" />
+    <item
+        android:id="@+id/menu_root_info"
+        android:title="@string/menu_root_info" />
+</menu>
