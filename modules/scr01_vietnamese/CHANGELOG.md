@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.1.6 (2026-12-24)
+- Reorganized **Tiện ích** (`Shortcuts`) in `MHSHome`'s navigation drawer with **SCR01 NetTool** shortcuts first and individual **SCR01 Utilities** tab shortcuts below (6 items total, auto-switching VI/EN labels):
+  1. **Đo sóng** (`Signal`) → `com.scr01.nettool` (`open_tab="signal"`)
+  2. **Thay đổi TTL** (`Change TTL`) → `com.scr01.nettool` (`open_tab="ttl"`)
+  3. **Phần cứng** (`Hardware`) → `com.scr01.utilities` (`open_tab="hardware"`)
+  4. **Tin nhắn** (`Messages`) → checks `Telephony.Sms.getDefaultSmsPackage()` first (opening `com.scr01.utilities` directly to `open_tab="sms"` when it is the default SMS app or installed), with fallback to `org.fossify.messages` and `CATEGORY_APP_MESSAGING`
+  5. **Tệp tin** (`Files`) → `com.scr01.utilities` (`open_tab="files"`)
+  6. **Tinh chỉnh** (`Tweaks`) → `com.scr01.utilities` (`open_tab="tweaks"`)
+- Standardized date display in `MHSHome`:
+  - `DataUsageUtils` circular gauges (`getDaysTitle()` / `getMonthTitle()`): `MM.dd` → `dd/MM` (e.g. `(01/12~31/12)`, `(22/12~24/12)`).
+  - `FirewallWifiConnectedDevicePreference.getDate()`: `dd/MM/yy` → `dd/MM/yyyy` (timestamps show `dd/MM/yyyy HH:mm`).
+
 ## v1.1.5 (2026-12-23)
 - **Fixed `MHSHome` resetting Data Usage settings (e.g., 150 GB 30-day / 30 GB 3-day limits, warnings, billing cycle day, toggles) back to `15.0 GB` on reboot**:
   - Suppressed `DataUsageUtils.resetDataUsageSettingsToDefault()` (previously triggered by `SubscriptionChangedListener` whenever SIM slot 0 temporarily reported `null` during cold boot, `com.android.phone` restarts, or Airplane Mode).
