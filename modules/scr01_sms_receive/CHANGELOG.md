@@ -1,3 +1,8 @@
+## 0.1.7 (2026-12-24)
+
+- Added support for **SCR01 Utilities** (`com.scr01.utilities`) as the default SMS app: `common.sh`/`apply.sh`/`rollback.sh` now resolve a `target_app` (Utilities first, Fossify fallback), skip downloading Fossify when Utilities is the target, and keep the SMS role, Doze whitelist, IMS APN (VinaPhone `45202` IPv4-only) and Surfing UID 1000 bypass logic unchanged.
+- Rollback behaviour is preserved and works for either target app.
+
 ## 0.1.6 (2026-12-23)
 
 - Automatic SIM-swap migration: when a different SIM card (e.g., VinaPhone `45202` ↔ Viettel `45204` ↔ MobiFone `45201`) is inserted, `apply.sh` now automatically removes the old owned IMS APN, inserts a fresh IMS APN with the new SIM's `numeric`/`mcc`/`mnc`/`protocol` (`IP` for VinaPhone `45202`, `IPV4V6` for others), refreshes `com.android.phone`, and re-enables `volte`/`smsip` without requiring manual `rollback.sh`.

@@ -4,7 +4,27 @@ MODDIR=${MODDIR:-${0%/*}}
 STATE=/data/adb/scr01_sms_receive_state
 TARGET=/product/overlay/AccentColorCinnamon/AccentColorCinnamonOverlay.apk
 OVERLAY=com.android.theme.color.cinnamon
-APP=org.fossify.messages
+DEFAULT_APP=org.fossify.messages
+UTILITIES_APP=com.scr01.utilities
+resolve_target_app() {
+    if [ -f "$STATE/target_app" ]; then
+        cfg_app=$(tr -d '\r\n' < "$STATE/target_app" 2>/dev/null)
+        case "$cfg_app" in
+            com.scr01.utilities|org.fossify.messages)
+                if pm path "$cfg_app" 2>/dev/null | grep -q '^package:'; then
+                    printf '%s\n' "$cfg_app"
+                    return 0
+                fi
+                ;;
+        esac
+    fi
+    if command -v pm >/dev/null 2>&1 && pm path "$UTILITIES_APP" 2>/dev/null | grep -q '^package:'; then
+        printf '%s\n' "$UTILITIES_APP"
+        return 0
+    fi
+    printf '%s\n' "$DEFAULT_APP"
+}
+APP=$(resolve_target_app)
 ORIGINAL=7a206d842ad6baa60a22e10df8b154dc92b76e4ee3f5006adfbca9c89e2d8f19
 CANDIDATE=be3101f4bbae894aa86cbe9493e7c110f9d669967a1622e3f5bfc95dd36591cf
 FIRMWARE=KDDI/SCR01_jp_kdi/SCR01:11/RP1A.200720.012/SCR01KDU1AVK2:user/release-keys
@@ -44,11 +64,11 @@ lock() {
 # count as null (a fresh registry has no SMS role name at all); any other
 # holder is refused rather than replaced.
 role() {
-    run dumpsys role | awk '
+    run dumpsys role | awk -v app="$APP" '
     /user_id=|userId=/ { user=($0 ~ /(user_id|userId)=0([^0-9]|$)/); active=0 }
     user && /name=android.app.role.SMS([^A-Za-z.]|$)/ {active=1; found++}
     user && active && /holders=/ {sub(/^.*holders=/, ""); gsub(/\[/, ""); gsub(/\]/, ""); gsub(/[{}[:space:]]/, ""); value=$0; active=0}
-    END {if(found>1) exit 1; if(value=="") print "null"; else if(value=="org.fossify.messages") print value; else exit 1}'
+    END {if(found>1) exit 1; if(value=="") print "null"; else if(value==app || value=="org.fossify.messages" || value=="com.scr01.utilities") print value; else exit 1}'
 }
 app_enabled() {
     run dumpsys package "$APP" | awk '/User 0:/ {for(i=1;i<=NF;i++) if($i ~ /^enabled=[0-4]$/) {sub(/^enabled=/,"",$i); print $i; found++}} END {if(found!=1) exit 1}'
@@ -149,6 +169,7 @@ watched_pids() {
 # Fetch the official Fossify release only while the package is absent; an
 # installed copy is never replaced, downgraded or touched.
 ensure_fossify() {
+    [ "$APP" = "$DEFAULT_APP" ] || return 0
     run pm path "$APP" 2>/dev/null | grep -q '^package:' && return 0
     busybox=/data/adb/ksu/bin/busybox
     staged=/data/local/tmp/scr01-fossify-messages.apk

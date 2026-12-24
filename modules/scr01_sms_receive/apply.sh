@@ -142,7 +142,7 @@ if [ "$current_role" != "$APP" ]; then
         count=0; while [ "$count" -lt 10 ] && [ "$(role 2>/dev/null)" != "$APP" ]; do sleep 1; count=$((count + 1)); done
     fi
     [ "$(role)" = "$APP" ] || { log 'Role bootstrap failed'; exit 1; }
-    mark role_changed || exit 1
+    mark role_changed && put role_app "$APP" || exit 1
     # Return the recorded enabled state (default or explicit) without losing
     # the role; the re-evaluation keeps the holder across the restore.
     if [ "$(get enabled)" = 0 ]; then
@@ -159,9 +159,10 @@ if ! doze_whitelisted; then
     run dumpsys deviceidle whitelist "+$APP" >/dev/null 2>&1 || true
     if doze_whitelisted; then
         mark doze_whitelisted 2>/dev/null
-        log 'Fossify added to Doze whitelist'
+        put doze_app "$APP" 2>/dev/null
+        log "$APP added to Doze whitelist"
     else
-        log 'Fossify Doze whitelist failed (non-fatal)'
+        log "$APP Doze whitelist failed (non-fatal)"
     fi
 fi
 

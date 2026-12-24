@@ -23,10 +23,11 @@ if ! resource_true 2>/dev/null; then
 fi
 
 if [ -f "$STATE/role_changed" ]; then
-    if [ "$(role 2>/dev/null)" = "$APP" ] && [ "$(get role)" = null ]; then
-        run cmd role remove-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1 || errors=1
+    RAPP=$(get role_app); [ -n "$RAPP" ] || RAPP="$APP"
+    if [ "$(role 2>/dev/null)" = "$RAPP" ] && [ "$(get role)" = null ]; then
+        run cmd role remove-role-holder --user 0 android.app.role.SMS "$RAPP" >/dev/null 2>&1 || errors=1
     fi
-    [ "$(role 2>/dev/null)" = "$(get role)" ] && rm -f "$STATE/role_changed" || errors=1
+    [ "$(role 2>/dev/null)" = "$(get role)" ] && rm -f "$STATE/role_changed" "$STATE/role_app" || errors=1
 fi
 current=$(app_enabled 2>/dev/null) || current=unknown
 if [ "$current" != unknown ] && [ "$current" != "$(get enabled)" ]; then
@@ -61,11 +62,12 @@ if [ -f "$STATE/apn_requested" ]; then
     else errors=1; fi
 fi
 if [ -f "$STATE/doze_whitelisted" ]; then
-    if doze_whitelisted; then
-        run dumpsys deviceidle whitelist "-$APP" >/dev/null 2>&1 || errors=1
+    DAPP=$(get doze_app); [ -n "$DAPP" ] || DAPP="$APP"
+    if run dumpsys deviceidle whitelist 2>/dev/null | grep -Eq "(^|,)$DAPP(,|$)"; then
+        run dumpsys deviceidle whitelist "-$DAPP" >/dev/null 2>&1 || errors=1
     fi
-    if ! doze_whitelisted; then
-        rm -f "$STATE/doze_whitelisted"
+    if ! run dumpsys deviceidle whitelist 2>/dev/null | grep -Eq "(^|,)$DAPP(,|$)"; then
+        rm -f "$STATE/doze_whitelisted" "$STATE/doze_app"
     else
         errors=1
     fi
