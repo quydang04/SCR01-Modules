@@ -1,6 +1,6 @@
 # SCR01 SMS Receive
 
-A minimal KernelSU module that brings SMS send and receive back to the SCR01.
+A minimal KernelSU module that brings SMS send and receive back to the SCR01, including carrier-specific runtime fixes for **VinaPhone (`45202`)** and **Viettel (`45204`)**.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ A minimal KernelSU module that brings SMS send and receive back to the SCR01.
 | Firmware | `SCR01KDU1AVK2` exact match (hard-checked by every script) |
 | Android | 11 |
 | Root | Required; not rooted yet? Use [SCRoot](https://github.com/hackintoanetwork/SCRoot) for one-click rooting |
-| SIM | Any operator; the IMS APN follows the inserted SIM |
+| SIM | Any operator; the IMS APN follows the inserted SIM (with dedicated runtime fixes for VinaPhone `45202` and Viettel `45204`) |
 
 `/data/adb/ksu/bin/busybox` must be available (bundled with SCRoot / KernelSU-Next).
 
@@ -18,19 +18,21 @@ A minimal KernelSU module that brings SMS send and receive back to the SCR01.
 
 The stock firmware ships `config_sms_capable=false`, so the SMS role does not exist in the system and no SMS app can start. On every boot the module automatically:
 
-1. Ensures Fossify Messages is installed — fetched from the official release (pinned URL + SHA256) when absent; an installed copy is never replaced;
-2. Turns the SMS capability back on through Samsung's own theme-overlay channel;
-3. Bootstraps the SMS role, grants it to Fossify, and adds Fossify to the Doze whitelist (best effort, removed on rollback if added by this module);
-4. Restarts the phone process once to refresh the receive cache, then configures the IMS APN and the volte/smsip switches (best effort, never fatal);
-5. If Surfing is installed and enabled, inserts a RETURN for system UID 1000 at the head of its four local proxy/DNS chains (asserted before and after the phone restart) so IMS registration is not caught by TPROXY. Surfing rebuilds those chains on every service restart, so a boot-time watch (single-rule canary with 15s backoff once intact) puts the rule back when needed and stops when Surfing is disabled or removed; rollback deletes it by its comment. The bypass covers every flow owned by UID 1000, not only IMS.
+1. Resolves the target SMS app: prefers **SCR01 Utilities** (`com.scr01.utilities`, or the package pinned in `/data/adb/scr01_sms_receive_state/target_app`) and falls back to **Fossify Messages** (`org.fossify.messages`). When Fossify is the target and absent, it fetches the official release (pinned URL + SHA-256 verified before and after install);
+2. Turns the SMS capability back on through Samsung's own theme-overlay channel (runtime bind-mount only; no partition is modified);
+3. Bootstraps the SMS role, grants it to the target SMS app, and adds it to the Doze whitelist (best effort, removed on rollback if added by this module);
+4. Configures an owned IMS APN for the inserted SIM (`IP` / IPv4-only for **VinaPhone `45202`**, `IPV4V6` for other carriers) and automatically migrates/reconciles it on SIM swap;
+5. For **Viettel (`45204`)**, bind-mounts `imsupdate_viettel.json` onto `/prism/etc/carriers/KDI/imsupdate.json` across `init`, `system_server`, `zygote64`, `zygote`, and `com.sec.imsservice` namespaces to add `"smsip"` to `VIETTEL VOLTE` (`Viettel_VN`) on `lte` and `wifi` while preserving `KDDI_JP`, and restarts `com.sec.imsservice` if changed. Swapping to another SIM or running `rollback.sh` cleanly unmounts it via `drop_viettel_ims()`;
+6. Enables `volte`/`smsip` IMS switches (with lazy baseline backfill if initially `unknown`) and restarts `com.android.phone` once per boot after the default `HOME` launcher is ready to refresh the receive cache;
+7. If Surfing is installed and enabled, inserts a RETURN for system UID 1000 at the head of its four local proxy/DNS chains (asserted before and after the phone restart) so IMS registration is not caught by TPROXY. A boot-time watcher keeps the rule restored across chain rebuilds and stops cleanly after Surfing is disabled/removed or after `rollback.sh` runs on that boot.
 
 Failures only log; the next boot retries. Every change is runtime state with per-item journaling, no partition is modified, and `rollback.sh` restores everything. The only visible side effect is the system accent color switching to Cinnamon.
 
 ## Install
 
 ```sh
-adb push SCR01-SMS-Receive-v0.1.4.zip /data/local/tmp/
-adb shell "su -c 'ksud module install /data/local/tmp/SCR01-SMS-Receive-v0.1.4.zip'"
+adb push scr01_sms_receive-v0.1.8.zip /data/local/tmp/
+adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.1.8.zip'"
 adb reboot
 ```
 
@@ -41,13 +43,13 @@ Allow 2-5 minutes after reboot; an `Active:` line in `/data/adb/scr01_sms_receiv
 - Roughly 2-5 minutes after each reboot, sends may report "no service" — just wait.
 - Sending depends on IMS registration (receiving is unaffected); if a broken 5G configuration keeps IMS from registering, re-run the appendix procedure and reboot.
 - The phone process restarts once per boot; mobile data or hotspot may blip for a few seconds.
-- volte being enabled does not imply voice calling works.
-- Swapping SIM cards is handled automatically on the next boot (`v0.1.6+` deletes the old owned IMS APN and recreates one matching the new SIM's numeric/protocol).
+- `volte` being enabled does not imply voice calling works.
+- Swapping SIM cards is handled automatically on the next boot (`v0.1.6+` deletes the old owned IMS APN and recreates one matching the new SIM's numeric/protocol; `v0.1.8+` also mounts/unmounts `imsupdate_viettel.json` automatically for Viettel `45204`).
 
 ## Rollback and uninstall
 
 ```sh
-# Restore everything (role, switches, APN, overlay, binds); the module stays
+# Restore everything (role, switches, APN, Doze whitelist, Viettel IMS mount, overlay, binds, Surfing rules); the module stays
 adb shell "su -c '/data/adb/ksu/bin/busybox sh /data/adb/modules/scr01_sms_receive/rollback.sh'"
 
 # To remove entirely: roll back first, then uninstall in the KernelSU manager
@@ -70,7 +72,9 @@ To type an uppercase Q on the default 9-key IME: tap the globe icon at the botto
 
 ## Credits
 
-- Based on the SCR01 SMS module shared by Earrmouth (https://github.com/earrmouth)
+- Maintained for Vietnam carriers & **SCR01 Utilities** integration by **quydang04** ([quydang04/SCR01-Modules](https://github.com/quydang04/SCR01-Modules))
+- Original SCR01 SMS module by **Earrmouth** (https://github.com/earrmouth) and hardened upstream fixes by **Aaron** ([27Aaron/SCR01-SMS-Receive](https://github.com/27Aaron/SCR01-SMS-Receive), `v0.2.2`)
+- Viettel `45204` `imsupdate.json` `smsip` fix adapted from **DUY NGUYEN** (`SCR01-SMS-Vietnam`)
 - Fossify Messages: <https://github.com/FossifyOrg/Messages> (GPL-3.0, distributed from the official releases)
 - Root environment: [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next, provided by the device; this module contains no root components of its own.
 - The overlay candidate derives from this firmware's own theme overlay with only `bool/config_sms_capable=true` added; all other rights remain with their respective owners.
