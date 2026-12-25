@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.1.8 (2026-12-25)
+- **Removed the carrier name from the Signal Strength (Cường độ tín hiệu) arc on MHSHome.MainActivity** (Portrait and Landscape). All v1.1.7 fixes (system-wide rotation sync, 3-day/1-month Data Usage warning colors, ArcProgress clamping) are preserved.
+
 ## v1.1.7 (2026-12-25)
 - **Synced `SystemUI.apk` SHA compatibility for `scr01_overview_bridge 0.4.38` & `scr01_intl_net_icons v1.0.1`** (with the Home button `BasicRune.NAVBAR_SHOOTING` fix), while preserving backward-compatible `*_PREV` fallback hashes for `0.4.36` / `v1.0.0`.
 - **Fixed `MHSHome` staying stopped on cold reboot when `MHSHome` is the Default Home launcher**: updated `reload_mhshome()` in `common.sh` to auto-start `MHSHome` (`--activity-no-animation`) if it is still stopped 1s after `am force-stop`, allowing `SCRoot` auto-root live health verification (`attempt_status=success`) to pass cleanly on every reboot.
