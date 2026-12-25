@@ -1,3 +1,8 @@
+## v1.0.1
+
+- Rebased `patch/SystemUI.bsdiff` onto `scr01-overview-bridge` `0.4.38` (`SystemUI.apk` SHA `9cf7faaa...`) with the Home button `BasicRune.NAVBAR_SHOOTING` fix in `NavigationBarFragment.onHomeTouch` and `prepareNavigationBarView`.
+- Preserves all 2-state boxed 5G and 4G/4G+ (CA) status bar icon changes identically.
+
 ## v1.0.0
 
 - Initial public release for Samsung SCR01 (`SM-H412J`, firmware `SCR01KDU1AVK2`).

@@ -1,4 +1,4 @@
-# SCR01 Vietnamese Language Pack (`v1.1.6`)
+# SCR01 Vietnamese Language Pack (`v1.1.7`)
 
 Systemless KernelSU-Next module adding natural **Samsung One UI-standard Vietnamese (`Tiếng Việt`, `vi-VN`)** localization to **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
 
@@ -12,6 +12,9 @@ Author: **`quydang04`**
    - **602 strings**, **11 label arrays**, and **12 plurals** translated using Samsung One UI Vietnamese terminology (informed by official Samsung strings bundled in SCR01's `MHSWebUI`, `SetupWizardMHS`, and `MHSRestore`).
    - Fixes Samsung's `DecimalFormat` comma-decimal crash (`NumberFormatException`) in `MainActivity` / `ArcProgress` / `DataUsage` under `vi-VN` by pinning `Locale.Category.FORMAT` to `Locale.US` via `CoreComponentFactory` while keeping display & resources in `vi-VN`.
    - **Persists custom Data Usage settings across reboots** (prevents `MHSHome` from resetting 30-day/3-day max, warning/limit thresholds, billing cycle start day, and toggles back to `15.0 GB` default) by suppressing `resetDataUsageSettingsToDefault()`, pinning `mhs_ap_version=SCR01_KEEP_DATA_USAGE`, snapshotting changes to `scr01_bak_*` via `DataUsagePersist`, and restoring once per boot in `apply.sh`.
+   - **Fixes system-wide landscape rotation** across all `MHSHome` sub-activities and rotation-capable apps by syncing `Settings.System.user_rotation` and `accelerometer_rotation=0` alongside `mhs_requested_orientation` in `MainActivity.applySystemRotation()` (`onCreate`/`toggleOrientation`) and `apply.sh`.
+   - **Fixes 3-day/1-month Data Usage warning colors and `ArcProgress` clamping** (uses the displayed `getUntilTodayData` window instead of `getUntilYesterdayData`, re-evaluates `mhs_warning_reached`/`mhs_limit_reached` via `DataUsageUtils.syncMonthWarningLimitFlags()`, and clamps arc progress to `[0, max]`).
+   - **Shows the active mobile carrier name** (e.g., `VinaPhone`, `Viettel`, `MobiFone`) inside the **Cường độ tín hiệu** (`Signal Strength`) arc on `MHSHome.MainActivity` in both Portrait and Landscape, updating automatically on signal/SIM changes.
    - Full support for both **`scr01_wifi_band_nopopup`** (`MHSHome_nopopup.bsdiff`) and **`scr01_scroot_menu`** (`MHSHome_scroot.bsdiff`) bases.
 2. **`SystemUI` (Quick Settings, Notifications, Keyguard, Battery, Recents)** — *clean `values-vi`-only RRO overlay (`payload/SystemUIViOverlay.apk`, 236 strings)*:
    - Bind-mounted over `/product/overlay/IconPackRoundedSystemUI/IconPackRoundedSystemUIOverlay.apk` (zero icons/colors/drawables modified; zero conflict with `scr01_overview_bridge` or `scr01_intl_net_icons`).
@@ -26,7 +29,7 @@ Author: **`quydang04`**
 
 ## Usage
 
-1. Install `scr01_vietnamese-v1.1.6.zip` in **KernelSU-Next → Modules → Install** and reboot.
+1. Install `scr01_vietnamese-v1.1.7.zip` in **KernelSU-Next → Modules → Install** and reboot.
 2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
 
 ## Manual Commands (as root)

@@ -166,6 +166,7 @@ case "$cur_home" in
 esac
 
 persist_data_usage_settings
+sync_rotation_setting
 if [ "$DATA_USAGE_RESTORED" = 1 ]; then
     need_home_reload=1
 fi
@@ -181,7 +182,10 @@ if mod_enabled "$OVERVIEW_DIR"; then
     while [ "$w" -lt 90 ]; do
         [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
         cur_sysui=$(global_sha256 "$TARGET_SYSUI_APK")
-        if [ "$cur_sysui" = "$SYSUI_OVERVIEW_SHA" ] || [ "$cur_sysui" = "$SYSUI_INTL_SHA" ]; then
+        if [ "$cur_sysui" = "$SYSUI_OVERVIEW_SHA" ] ||
+           [ "$cur_sysui" = "$SYSUI_INTL_SHA" ] ||
+           [ "$cur_sysui" = "$SYSUI_OVERVIEW_SHA_PREV" ] ||
+           [ "$cur_sysui" = "$SYSUI_INTL_SHA_PREV" ]; then
             if lock_is_free "$OVERVIEW_LOCK"; then
                 break
             fi
@@ -205,7 +209,7 @@ if mod_enabled "$INTL_ICONS_DIR"; then
     while [ "$w" -lt 90 ]; do
         [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
         cur_sysui=$(global_sha256 "$TARGET_SYSUI_APK")
-        if [ "$cur_sysui" = "$SYSUI_INTL_SHA" ]; then
+        if [ "$cur_sysui" = "$SYSUI_INTL_SHA" ] || [ "$cur_sysui" = "$SYSUI_INTL_SHA_PREV" ]; then
             break
         fi
         if lock_is_free "$INTL_ICONS_LOCK" &&

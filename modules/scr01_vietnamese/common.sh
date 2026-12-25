@@ -29,8 +29,10 @@ HOME_PKG=com.samsung.android.mhshome
 SYSUI_PKG=com.android.systemui
 TARGET_HOME_APK=/system/priv-app/MHSHome/MHSHome.apk
 TARGET_SYSUI_APK=/system/system_ext/priv-app/SystemUI/SystemUI.apk
-SYSUI_OVERVIEW_SHA=6814f34f7a382ed197b647294ccd166d78556431ec1cb3d914e2736837c6db14
-SYSUI_INTL_SHA=41ee9c8a0bfe67da98d323547b38ace152e2efdf7977cc6b2d88247d7e919479
+SYSUI_OVERVIEW_SHA=9cf7faaaf9fbc587c0f15f032b22df4a4a585e3d8a220067b1e493e017bdbda8
+SYSUI_INTL_SHA=b05b07b897b03f286730174a7996118ac3551a975dc2876e30ad4dd4ebcb9290
+SYSUI_OVERVIEW_SHA_PREV=6814f34f7a382ed197b647294ccd166d78556431ec1cb3d914e2736837c6db14
+SYSUI_INTL_SHA_PREV=41ee9c8a0bfe67da98d323547b38ace152e2efdf7977cc6b2d88247d7e919479
 
 PATCH_NOPOPUP="$MODDIR/patch/MHSHome_nopopup.bsdiff"
 PATCH_SCROOT="$MODDIR/patch/MHSHome_scroot.bsdiff"
@@ -42,11 +44,11 @@ STOCK_HOME_SHA=d69adf660a95ff156b02ff2f08e52c0c4acf0bdbb5fa8c3b7c5dd48b96138d45
 SCROOT_HOME_SHA=bb226a5f4b7b2fe86b6f24870798a25c605fa123b4d578a69db51c4d50adf1bd
 NOPOPUP_HOME_SHA=df283ba937aa55df773842ec6dd219cc669178f4395d7a027e9163d4c16ecb07
 
-PATCHED_NOPOPUP_SHA=607f8c72794cf3ec2109be62040155bff9b5fb665be462e47c558b8c097aa01f
-DELTA_NOPOPUP_SHA=6dfe9473926600087feb029c99874412a54b435dfd789437af88520a359f1a93
+PATCHED_NOPOPUP_SHA=77136dcd9b00cb49cdf12cfde452f30b4a1be1129f493478d0d40540279c3008
+DELTA_NOPOPUP_SHA=5d28d48fc09d8310e75e7cd0dd8b1847e91b9bae4dbdbfa8bd431d08d68186f9
 
-PATCHED_SCROOT_SHA=eaa01e0fb8a44071f27feb778e92c925652accf35a0610396d93d3f238134a16
-DELTA_SCROOT_SHA=3fdb108a1e82d61c5578b98f524c6b158d99a4d4df394b037ed24f39a76bce43
+PATCHED_SCROOT_SHA=7fcd12f19f5160419aea7d1576f831f8705cbf7113e6fdc79875ae992e33c1e0
+DELTA_SCROOT_SHA=481662c9a9c61df911494dd1a55467d37ab9332d1a25353778cc7f76ee1ec721
 
 DATA_USAGE_SYNC_MARK=/dev/.scr01_data_usage_synced
 DATA_USAGE_AP_SENTINEL=SCR01_KEEP_DATA_USAGE
@@ -417,6 +419,37 @@ overlay_enabled() {
 
 reload_mhshome() {
     "$TIMEOUT" -k 1s 10s am force-stop "$HOME_PKG" >> "$LOG_FILE" 2>&1 || true
+    default_home=$("$TIMEOUT" -k 1s 8s cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | awk '/\//{c=$0} END{gsub(/\r/,"",c); print c}')
+    case "$default_home" in
+        "$HOME_PKG"/*)
+            sleep 1
+            home_pid=$(pidof "$HOME_PKG" 2>/dev/null | cut -d' ' -f1)
+            if [ -z "$home_pid" ]; then
+                "$TIMEOUT" -k 1s 10s am start -a android.intent.action.MAIN -c android.intent.category.HOME --activity-no-animation >/dev/null 2>&1 || true
+                sleep 1
+                home_pid=$(pidof "$HOME_PKG" 2>/dev/null | cut -d' ' -f1)
+                log "restarted $HOME_PKG (pid=${home_pid:-none})"
+            fi
+            ;;
+    esac
+}
+
+sync_rotation_setting() {
+    mhs_rot=$(settings get system mhs_requested_orientation 2>/dev/null | tr -d '\r\n')
+    case "$mhs_rot" in
+        0) want_user_rot=1 ;;
+        1) want_user_rot=0 ;;
+        *) return 0 ;;
+    esac
+    cur_acc=$(settings get system accelerometer_rotation 2>/dev/null | tr -d '\r\n')
+    cur_user_rot=$(settings get system user_rotation 2>/dev/null | tr -d '\r\n')
+    if [ "$cur_acc" != "0" ]; then
+        settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+    fi
+    if [ "$cur_user_rot" != "$want_user_rot" ]; then
+        settings put system user_rotation "$want_user_rot" >/dev/null 2>&1 || true
+        log "synced rotation setting: mhs_requested_orientation=$mhs_rot -> user_rotation=$want_user_rot"
+    fi
 }
 
 persist_data_usage_settings() {

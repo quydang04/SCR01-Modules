@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.1.7 (2026-12-25)
+- **Synced `SystemUI.apk` SHA compatibility for `scr01_overview_bridge 0.4.38` & `scr01_intl_net_icons v1.0.1`** (with the Home button `BasicRune.NAVBAR_SHOOTING` fix), while preserving backward-compatible `*_PREV` fallback hashes for `0.4.36` / `v1.0.0`.
+- **Fixed `MHSHome` staying stopped on cold reboot when `MHSHome` is the Default Home launcher**: updated `reload_mhshome()` in `common.sh` to auto-start `MHSHome` (`--activity-no-animation`) if it is still stopped 1s after `am force-stop`, allowing `SCRoot` auto-root live health verification (`attempt_status=success`) to pass cleanly on every reboot.
+- **Fixed system-wide landscape rotation reverting to portrait outside `MHSHome.MainActivity`**:
+  - SCR01 has no accelerometer sensor, so `DisplayRotation` runs in `USER_ROTATION_LOCKED` (`accelerometer_rotation=0`) and returns `Settings.System.user_rotation` for every Activity with `SCREEN_ORIENTATION_UNSPECIFIED`. Previously, `MainActivity.toggleOrientation()` only called `setRequestedOrientation()` on `MainActivity` and wrote `mhs_requested_orientation`, causing all 60 `MHSHome` sub-activities and other apps to snap back to portrait.
+  - Added `MainActivity.applySystemRotation(int)` and wired both `MainActivity.onCreate()` and `MainActivity.toggleOrientation()` to sync `accelerometer_rotation=0`, `user_rotation` (`1` / `ROTATION_90` for landscape, `0` / `ROTATION_0` for portrait), and `mhs_requested_orientation` together (safe for translucent dialog activities such as `DataUsageWarningDialogActivity`).
+  - Added `sync_rotation_setting()` in `common.sh` / `apply.sh` to keep `user_rotation` and `accelerometer_rotation` aligned with `mhs_requested_orientation` on boot/apply.
+- **Fixed false red 3-day Data Usage bar, stale 1-month warning/limit color flags, and `ArcProgress` >100% clamping**:
+  - `MainActivity.updateDataUsage()` and `DataUsageFragmentNew.updateDaysWarningAndExceed()` previously evaluated `mhs_data_days_max_reached` / `days_warning_reached` using `getDataUsage(2, 2)` (yesterday's 3-day window `22/12~24/12`) instead of `getDataUsage(3, 2)` (today's displayed window `23/12~25/12`), turning the bar red even when displayed usage was well under max (e.g., `4.17GB / 15.00GB`).
+  - Added `DataUsageUtils.syncMonthWarningLimitFlags(float)` and called it in both `updateDataUsage()` and `updateDaysWarningAndExceed()` so `mhs_warning_reached` and `mhs_limit_reached` stay accurate when thresholds, toggles, or billing cycles change.
+  - Fixed `ArcProgress.setProgress(float)` and `setProgress2(float)` to clamp incoming values to `[0, getMax()]` instead of checking the previous field value.
+- **Displayed active carrier name in the Signal Strength card on `MHSHome.MainActivity`**:
+  - Added a theme-adaptive `TextView` (`carrierNameTextView`) anchored at the bottom opening of the Signal Strength arc in both Portrait and Landscape (`12.5sp`, single-line, ellipsized, 70% alpha matching light/dark text color).
+  - Resolves operator name via `getNetworkOperatorName()` → `getSimOperatorName()` → `SubscriptionInfo.getDisplayName()` (blank when `SIM_STATE_ABSENT`) and refreshes in `onCreate()`, `onResume()`, `MyPhoneStateListener`, and `SubscriptionChangedListener`.
+
 ## v1.1.6 (2026-12-24)
 - Reorganized **Tiện ích** (`Shortcuts`) in `MHSHome`'s navigation drawer with **SCR01 NetTool** shortcuts first and individual **SCR01 Utilities** tab shortcuts below (6 items total, auto-switching VI/EN labels):
   1. **Đo sóng** (`Signal`) → `com.scr01.nettool` (`open_tab="signal"`)
