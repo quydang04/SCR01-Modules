@@ -1,7 +1,7 @@
 id=scr01_vietnamese
 name=SCR01 Vietnamese Language Pack (Samsung One UI)
-version=v1.1.6
-versionCode=8
+version=v1.1.7
+versionCode=9
 author=quydang04
-description=Adds native Vietnamese (Tiếng Việt) language support to MHSHome, SystemUI, and Android Framework on Samsung SCR01 (SCR01KDU1AVK2) with natural Samsung One UI terminology, persists custom MHSHome data usage limits across reboots (fixes reset to 15GB default), plus a Tiện ích (Shortcuts) drawer section below Root ordered with NetTool first (Đo sóng, Thay đổi TTL) followed by individual SCR01 Utilities tabs (Phần cứng, Tin nhắn, Tệp tin, Tinh chỉnh). Compatible with SCRoot, wifi_band_nopopup, intl_net_icons, and sms_receive.
+description=Adds native Vietnamese (Tiếng Việt) language support to MHSHome, SystemUI, and Android Framework on Samsung SCR01 (SCR01KDU1AVK2) with natural Samsung One UI terminology, persists custom MHSHome data usage limits across reboots (fixes reset to 15GB default), fixes 3-day/1-month data usage warning colors and ArcProgress clamping, shows the active carrier name in the Signal Strength card, syncs system-wide landscape rotation across all MHSHome screens and rotation-capable apps, plus a Tiện ích (Shortcuts) drawer section below Root ordered with NetTool first (Đo sóng, Thay đổi TTL) followed by individual SCR01 Utilities tabs (Phần cứng, Tin nhắn, Tệp tin, Tinh chỉnh). Compatible with SCRoot, wifi_band_nopopup, intl_net_icons, and sms_receive.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_vietnamese/update.json

@@ -46,7 +46,7 @@ if [ "$bak_valid" != "1" ]; then
     fi
 fi
 
-ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.5"
+ui_print "- Installed SCR01 Vietnamese Language Pack (Samsung One UI) v1.1.7"
 ui_print "- Select Tiếng Việt in Settings -> Language after reboot/apply"
 ui_print "- Persistent MHSHome data usage limits across reboots enabled"
 ui_print "- Pure BSDIFF40 deltas + clean RRO overlays (keeps /system untouched)"
