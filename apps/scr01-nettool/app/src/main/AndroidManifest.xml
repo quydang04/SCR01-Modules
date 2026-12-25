@@ -45,12 +45,16 @@
 
         <receiver
             android:name=".receiver.BootCompletedReceiver"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".receiver.PostBootTtlReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".receiver.TtlToggleReceiver"

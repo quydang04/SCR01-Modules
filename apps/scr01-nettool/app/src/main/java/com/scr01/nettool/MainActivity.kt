@@ -552,7 +552,7 @@ class MainActivity : AppCompatActivity() {
                     if (viewModel.selectedTab.value == MainViewModel.TAB_SIGNAL) {
                         viewModel.refreshSignal()
                     }
-                    delay(1_500L)
+                    delay(2_000L)
                 }
             }
         }
@@ -659,6 +659,9 @@ class MainActivity : AppCompatActivity() {
         det.tvDetSpeed.text = "↓ ${RfFrequencyResolver.formatSpeed(snap.rxBytesPerSec)}  ↑ ${RfFrequencyResolver.formatSpeed(snap.txBytesPerSec)}"
         det.tvDetMobileIp.text = snap.mobileIp ?: "--"
         det.tvDetHotspotIp.text = snap.hotspotIp ?: "--"
+        det.tvDetPubIpv4.text = snap.publicIpv4 ?: "--"
+        det.tvDetPubIpv6.text = snap.publicIpv6 ?: "--"
+        det.tvDetGeoip.text = snap.geoIpSummary ?: "--"
         val vendorMatch = snap.vendorMatch
         if (vendorMatch != null) {
             det.tvDetVendor.text = vendorMatch.formatSummary()

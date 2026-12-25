@@ -1,31 +1,30 @@
 package com.scr01.utilities.telegram
 
+import com.scr01.utilities.net.SharedHttpClients
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 class TelegramApiClient(private val tokenProvider: () -> String) {
 
-    private val shortClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
-
-    private val pollClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .build()
+    private val shortClient = SharedHttpClients.telegramApiClient
+    private val pollClient = SharedHttpClients.telegramPollClient
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val octetType = "application/octet-stream".toMediaType()
+
+    @Volatile
+    private var activePollCall: okhttp3.Call? = null
+
+    fun cancelActivePoll() {
+        activePollCall?.cancel()
+        activePollCall = null
+    }
 
     private fun baseUrl(): String {
         val tok = tokenProvider()
@@ -40,32 +39,101 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
     }
 
     fun getUpdates(offset: Long, timeoutSec: Int = 30): Result<JSONArray> = runCatching {
-        val url = "${baseUrl()}/getUpdates?timeout=$timeoutSec&offset=$offset"
+        val url = "${baseUrl()}/getUpdates?timeout=$timeoutSec&offset=$offset&allowed_updates=%5B%22message%22,%22callback_query%22%5D"
         val req = Request.Builder().url(url).get().build()
-        pollClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("HTTP ${resp.code}")
-            val json = JSONObject(resp.body?.string().orEmpty())
-            if (!json.optBoolean("ok", false)) error("API error")
-            json.optJSONArray("result") ?: JSONArray()
+        val call = pollClient.newCall(req)
+        activePollCall = call
+        try {
+            call.execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                val json = JSONObject(resp.body?.string().orEmpty())
+                if (!json.optBoolean("ok", false)) error("API error")
+                json.optJSONArray("result") ?: JSONArray()
+            }
+        } finally {
+            if (activePollCall === call) activePollCall = null
         }
     }.recoverCatching { throw IllegalStateException(TelegramAuditLogger.redact(it.message ?: "Network error")) }
 
-    fun sendMessage(chatId: String, text: String, replyMarkup: JSONObject? = null): Result<Boolean> = runCatching {
+    fun sendMessage(
+        chatId: String,
+        text: String,
+        replyMarkup: JSONObject? = null,
+        parseMode: String? = "HTML"
+    ): Result<Long?> = runCatching {
         val payload = JSONObject()
             .put("chat_id", chatId)
             .put("text", text.take(4000))
+            .put("disable_web_page_preview", true)
+        if (!parseMode.isNullOrBlank()) payload.put("parse_mode", parseMode)
         if (replyMarkup != null) payload.put("reply_markup", replyMarkup)
         val req = Request.Builder()
             .url("${baseUrl()}/sendMessage")
             .post(payload.toString().toRequestBody(jsonType))
             .build()
-        shortClient.newCall(req).execute().use { resp -> resp.isSuccessful }
+        shortClient.newCall(req).execute().use { resp ->
+            val bodyStr = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            JSONObject(bodyStr).optJSONObject("result")?.optLong("message_id")
+        }
     }.recoverCatching { throw IllegalStateException(TelegramAuditLogger.redact(it.message ?: "Send failed")) }
 
-    fun answerCallback(callbackId: String, text: String): Result<Boolean> = runCatching {
+    fun editMessageText(
+        chatId: String,
+        messageId: Long,
+        text: String,
+        replyMarkup: JSONObject? = null,
+        parseMode: String? = "HTML"
+    ): Result<Boolean> = runCatching {
         val payload = JSONObject()
-            .put("callback_query_id", callbackId)
-            .put("text", text.take(180))
+            .put("chat_id", chatId)
+            .put("message_id", messageId)
+            .put("text", text.take(4000))
+            .put("disable_web_page_preview", true)
+        if (!parseMode.isNullOrBlank()) payload.put("parse_mode", parseMode)
+        if (replyMarkup != null) payload.put("reply_markup", replyMarkup)
+        val req = Request.Builder()
+            .url("${baseUrl()}/editMessageText")
+            .post(payload.toString().toRequestBody(jsonType))
+            .build()
+        shortClient.newCall(req).execute().use { resp ->
+            if (resp.isSuccessful) return@use true
+            val bodyStr = resp.body?.string().orEmpty()
+            // Treat unchanged text gracefully when user taps Refresh quickly
+            if (resp.code == 400 && bodyStr.contains("message is not modified", ignoreCase = true)) {
+                return@use true
+            }
+            false
+        }
+    }.recoverCatching { throw IllegalStateException(TelegramAuditLogger.redact(it.message ?: "Edit failed")) }
+
+    fun sendChatAction(chatId: String, action: String = "typing"): Result<Boolean> = runCatching {
+        val payload = JSONObject()
+            .put("chat_id", chatId)
+            .put("action", action)
+        val req = Request.Builder()
+            .url("${baseUrl()}/sendChatAction")
+            .post(payload.toString().toRequestBody(jsonType))
+            .build()
+        shortClient.newCall(req).execute().use { resp -> resp.isSuccessful }
+    }
+
+    fun setMyCommands(commands: List<Pair<String, String>>): Result<Boolean> = runCatching {
+        val arr = JSONArray()
+        commands.forEach { (cmd, desc) ->
+            arr.put(JSONObject().put("command", cmd).put("description", desc.take(256)))
+        }
+        val payload = JSONObject().put("commands", arr)
+        val req = Request.Builder()
+            .url("${baseUrl()}/setMyCommands")
+            .post(payload.toString().toRequestBody(jsonType))
+            .build()
+        shortClient.newCall(req).execute().use { resp -> resp.isSuccessful }
+    }
+
+    fun answerCallback(callbackId: String, text: String = ""): Result<Boolean> = runCatching {
+        val payload = JSONObject().put("callback_query_id", callbackId)
+        if (text.isNotEmpty()) payload.put("text", text.take(180))
         val req = Request.Builder()
             .url("${baseUrl()}/answerCallbackQuery")
             .post(payload.toString().toRequestBody(jsonType))
@@ -122,27 +190,56 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
     companion object {
         const val MAX_FILE_BYTES = 20L * 1024L * 1024L
 
-        fun buildConfirmKeyboard(nonce: String): JSONObject {
-            val confirmBtn = JSONObject().put("text", "✅ Confirm").put("callback_data", "confirm:$nonce")
-            val cancelBtn = JSONObject().put("text", "❌ Cancel").put("callback_data", "cancel:$nonce")
-            val row = JSONArray().put(confirmBtn).put(cancelBtn)
-            return JSONObject().put("inline_keyboard", JSONArray().put(row))
+        fun escapeHtml(input: String): String = input
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+
+        fun buildConfirmKeyboard(nonce: String, isVi: Boolean = true): JSONObject {
+            val confirmBtn = JSONObject()
+                .put("text", if (isVi) "✅ Đồng ý" else "✅ Confirm")
+                .put("callback_data", "confirm:$nonce")
+            val cancelBtn = JSONObject()
+                .put("text", if (isVi) "❌ Hủy" else "❌ Cancel")
+                .put("callback_data", "cancel:$nonce")
+            return JSONObject().put("inline_keyboard", JSONArray().put(JSONArray().put(confirmBtn).put(cancelBtn)))
         }
 
-        fun buildMainMenuKeyboard(): JSONObject {
+        fun buildMainMenuKeyboard(isVi: Boolean = true): JSONObject {
             val rows = JSONArray()
                 .put(JSONArray()
-                    .put(JSONObject().put("text", "📊 Status").put("callback_data", "cmd:/status"))
-                    .put(JSONObject().put("text", "🌡 HW").put("callback_data", "cmd:/hw")))
+                    .put(JSONObject().put("text", if (isVi) "📊 Trạng thái" else "📊 Status").put("callback_data", "dash:status"))
+                    .put(JSONObject().put("text", if (isVi) "🌡 Phần cứng" else "🌡 Hardware").put("callback_data", "dash:hw")))
                 .put(JSONArray()
-                    .put(JSONObject().put("text", "📶 Net/TTL").put("callback_data", "cmd:/net"))
-                    .put(JSONObject().put("text", "👥 Clients").put("callback_data", "cmd:/clients")))
+                    .put(JSONObject().put("text", if (isVi) "🔋 Pin & Nhiệt" else "🔋 Battery").put("callback_data", "dash:thermal"))
+                    .put(JSONObject().put("text", if (isVi) "📶 Mạng & TTL" else "📶 Net & TTL").put("callback_data", "dash:net")))
                 .put(JSONArray()
-                    .put(JSONObject().put("text", "💾 Data").put("callback_data", "cmd:/data"))
-                    .put(JSONObject().put("text", "💬 SMS").put("callback_data", "cmd:/sms")))
+                    .put(JSONObject().put("text", if (isVi) "🛡️ AdBlock DoH" else "🛡️ AdBlock DoH").put("callback_data", "dash:adblock"))
+                    .put(JSONObject().put("text", if (isVi) "💬 Tin nhắn SMS" else "💬 SMS").put("callback_data", "dash:sms")))
                 .put(JSONArray()
-                    .put(JSONObject().put("text", "☀️ Wake").put("callback_data", "cmd:/wake"))
-                    .put(JSONObject().put("text", "🌙 Sleep").put("callback_data", "cmd:/sleep")))
+                    .put(JSONObject().put("text", if (isVi) "☀️ Bật màn hình" else "☀️ Wake").put("callback_data", "quick:/wake"))
+                    .put(JSONObject().put("text", if (isVi) "🌙 Tắt màn hình" else "🌙 Sleep").put("callback_data", "quick:/sleep")))
+                .put(JSONArray()
+                    .put(JSONObject().put("text", if (isVi) "❓ Hướng dẫn (/help)" else "❓ Help (/help)").put("callback_data", "dash:help")))
+            return JSONObject().put("inline_keyboard", rows)
+        }
+
+        fun buildSubPageKeyboard(
+            refreshTarget: String,
+            isVi: Boolean = true,
+            extraRow: List<Pair<String, String>> = emptyList()
+        ): JSONObject {
+            val rows = JSONArray()
+            if (extraRow.isNotEmpty()) {
+                val extra = JSONArray()
+                extraRow.forEach { (label, cbData) ->
+                    extra.put(JSONObject().put("text", label).put("callback_data", cbData))
+                }
+                rows.put(extra)
+            }
+            rows.put(JSONArray()
+                .put(JSONObject().put("text", if (isVi) "🔄 Làm mới" else "🔄 Refresh").put("callback_data", "dash:$refreshTarget"))
+                .put(JSONObject().put("text", if (isVi) "⬅️ Menu chính" else "⬅️ Menu").put("callback_data", "dash:menu")))
             return JSONObject().put("inline_keyboard", rows)
         }
     }

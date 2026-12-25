@@ -63,6 +63,9 @@
     <string name="label_speed">Speed ↓ / ↑</string>
     <string name="label_mobile_ip">Mobile IP</string>
     <string name="label_hotspot_ip">Hotspot IP</string>
+    <string name="label_pub_ipv4">Public IPv4</string>
+    <string name="label_pub_ipv6">IPv6</string>
+    <string name="label_geoip">GeoIP / ISP</string>
     <string name="label_vendor_db">Vendor (Local DB)</string>
     <string name="label_tower_map">Tower Map</string>
     <string name="vendor_not_in_db">Not in DB · Tap to tag</string>

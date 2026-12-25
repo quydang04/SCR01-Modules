@@ -57,8 +57,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun refreshSignal() {
-        val rawSnap = signalRepo.readSnapshot()
+    suspend fun refreshSignal(forceRefreshIp: Boolean = false) {
+        val rawSnap = signalRepo.readSnapshot(forceRefreshIp = forceRefreshIp)
         rawSnap.primaryCell?.rsrp?.let { rsrp ->
             if (rsrpHistory.size >= MAX_HISTORY) {
                 rsrpHistory.removeFirst()
@@ -66,6 +66,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             rsrpHistory.addLast(rsrp.roundToInt())
         }
         val dbCount = vendorStore.count()
+        if (dbCount == 0) {
+            _signalState.value = rawSnap.copy(
+                rsrpHistory = rsrpHistory.toList(),
+                vendorMatch = null,
+                vendorDbCount = 0
+            )
+            return
+        }
         val plmn = rawSnap.plmn
         val enrichedAll = rawSnap.allCells.map { cell ->
             val keyId = cell.enbId?.toLong() ?: cell.fullCellId?.toLongOrNull()
@@ -108,7 +116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAll() {
         viewModelScope.launch {
             TtlCoordinator.refreshStatus(appContext)
-            refreshSignal()
+            refreshSignal(forceRefreshIp = true)
         }
     }
 

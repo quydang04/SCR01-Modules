@@ -16,6 +16,7 @@ import cz.mroczis.netmonster.core.factory.NetMonsterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
+import java.net.Inet6Address
 import java.net.NetworkInterface
 
 class SignalRepository(private val context: Context) {
@@ -30,6 +31,9 @@ class SignalRepository(private val context: Context) {
     private var lastRxBytes: Long = TrafficStats.UNSUPPORTED.toLong()
     private var lastTxBytes: Long = TrafficStats.UNSUPPORTED.toLong()
     private var lastTrafficTimeMs: Long = 0L
+
+    private var cachedIps: Triple<String?, String?, String?> = Triple(null, null, null)
+    private var cachedIpsTimeMs: Long = 0L
 
     fun hasRequiredPermissions(): Boolean {
         val fine = ContextCompat.checkSelfPermission(
@@ -58,7 +62,7 @@ class SignalRepository(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    suspend fun readSnapshot(): SignalSnapshot = withContext(Dispatchers.IO) {
+    suspend fun readSnapshot(forceRefreshIp: Boolean = false): SignalSnapshot = withContext(Dispatchers.IO) {
         val hasPerm = hasRequiredPermissions()
         val locEnabled = isLocationEnabled()
         val operator = runCatching { telephonyManager.networkOperatorName.orEmpty() }
@@ -69,7 +73,11 @@ class SignalRepository(private val context: Context) {
         val simCarrier = runCatching { telephonyManager.simOperatorName.orEmpty() }
             .getOrDefault("")
         val dataState = runCatching { telephonyManager.dataState }.getOrDefault(-1)
-        val (mobileIp, hotspotIp) = readActiveIpv4Addresses()
+        val (mobileIp, hotspotIp, mobileIpv6) = readActiveIpsCached(forceRefreshIp)
+        val geo = NetworkGeoResolver.getCachedOrRefreshAsync(mobileIp, mobileIpv6, force = forceRefreshIp)
+        val pubV4 = geo.publicIpv4
+        val pubV6 = geo.publicIpv6 ?: mobileIpv6
+        val geoSummary = geo.formatGeoCompact()
         val (rxBps, txBps) = computeMobileThroughput()
 
         if (!hasPerm || !locEnabled) {
@@ -85,6 +93,9 @@ class SignalRepository(private val context: Context) {
                 dataStateCode = dataState,
                 mobileIp = mobileIp,
                 hotspotIp = hotspotIp,
+                publicIpv4 = pubV4,
+                publicIpv6 = pubV6,
+                geoIpSummary = geoSummary,
                 rxBytesPerSec = rxBps,
                 txBytesPerSec = txBps,
                 secondaryCells = emptyList(),
@@ -126,11 +137,27 @@ class SignalRepository(private val context: Context) {
             rxBytesPerSec = rxBps,
             txBytesPerSec = txBps,
             fallbackPlmn = fallbackPlmn
+        ).copy(
+            publicIpv4 = pubV4,
+            publicIpv6 = pubV6,
+            geoIpSummary = geoSummary
         )
     }
 
-    private fun readActiveIpv4Addresses(): Pair<String?, String?> {
+    private fun readActiveIpsCached(forceRefresh: Boolean): Triple<String?, String?, String?> {
+        val now = SystemClock.elapsedRealtime()
+        if (!forceRefresh && cachedIpsTimeMs > 0L && (now - cachedIpsTimeMs) < IP_CACHE_MS) {
+            return cachedIps
+        }
+        val latest = readActiveIps()
+        cachedIps = latest
+        cachedIpsTimeMs = now
+        return latest
+    }
+
+    private fun readActiveIps(): Triple<String?, String?, String?> {
         val mobileCandidates = mutableListOf<Pair<String, String>>()
+        val mobileV6Candidates = mutableListOf<Pair<String, String>>()
         val hotspotPrimary = mutableListOf<Pair<String, String>>()
         val hotspotUsb = mutableListOf<Pair<String, String>>()
         runCatching {
@@ -139,17 +166,32 @@ class SignalRepository(private val context: Context) {
                 val iface = ifaces.nextElement()
                 if (!iface.isUp || iface.isLoopback) continue
                 val name = iface.name.lowercase()
-                val ipv4 = iface.inetAddresses.toList()
+                val addrs = iface.inetAddresses.toList()
+                val ipv4 = addrs
                     .firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
-                    ?.hostAddress ?: continue
-                when {
-                    name.startsWith("rmnet") || name.startsWith("v4-rmnet") ||
-                        name.startsWith("ccmni") || name.startsWith("seth_lte") ->
-                        mobileCandidates.add(name to ipv4)
-                    name.startsWith("swlan") || name.startsWith("ap") || name.startsWith("softap") ->
-                        hotspotPrimary.add(name to ipv4)
-                    name.startsWith("rndis") ->
-                        hotspotUsb.add(name to ipv4)
+                    ?.hostAddress
+                if (ipv4 != null) {
+                    when {
+                        name.startsWith("rmnet") || name.startsWith("v4-rmnet") ||
+                            name.startsWith("ccmni") || name.startsWith("seth_lte") ->
+                            mobileCandidates.add(name to ipv4)
+                        name.startsWith("swlan") || name.startsWith("ap") || name.startsWith("softap") ->
+                            hotspotPrimary.add(name to ipv4)
+                        name.startsWith("rndis") ->
+                            hotspotUsb.add(name to ipv4)
+                    }
+                }
+                if (name.startsWith("rmnet") || name.startsWith("v4-rmnet") || name.startsWith("ccmni")) {
+                    if (name != "rmnet1") {
+                        val ipv6 = addrs.firstOrNull { addr ->
+                            if (addr !is Inet6Address || addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isSiteLocalAddress) false
+                            else {
+                                val h = addr.hostAddress?.substringBefore('%')?.lowercase().orEmpty()
+                                h.isNotEmpty() && !h.startsWith("fe80") && !h.startsWith("fc") && !h.startsWith("fd")
+                            }
+                        }?.hostAddress?.substringBefore('%')
+                        if (ipv6 != null) mobileV6Candidates.add(name to ipv6)
+                    }
                 }
             }
         }
@@ -158,8 +200,12 @@ class SignalRepository(private val context: Context) {
             val prefixOrder = if (name.startsWith("rmnet")) 0 else 1
             prefixOrder * 1000 + digits
         }?.second
+        val mobileIpv6 = mobileV6Candidates.minByOrNull { (name, _) ->
+            val digits = name.filter { it.isDigit() }.toIntOrNull() ?: Int.MAX_VALUE
+            digits
+        }?.second
         val hotspotIp = (hotspotPrimary.minByOrNull { it.first } ?: hotspotUsb.minByOrNull { it.first })?.second
-        return mobileIp to hotspotIp
+        return Triple(mobileIp, hotspotIp, mobileIpv6)
     }
 
     private fun computeMobileThroughput(): Pair<Long, Long> {
@@ -182,5 +228,9 @@ class SignalRepository(private val context: Context) {
         lastTxBytes = tx
         lastTrafficTimeMs = now
         return rxRate to txRate
+    }
+
+    companion object {
+        private const val IP_CACHE_MS = 10_000L
     }
 }

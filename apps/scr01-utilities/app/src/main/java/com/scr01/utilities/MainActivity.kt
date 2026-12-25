@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
                     TAB_HARDWARE -> hardwareCtrl.refresh(forceStatic = true)
                     TAB_SMS -> smsCtrl.refresh()
                     TAB_FILES -> filesCtrl.refresh()
-                    TAB_TWEAKS -> tweaksCtrl.refresh()
+                    TAB_TWEAKS -> tweaksCtrl.refresh(forceGeo = true)
                 }
             }
         }
@@ -274,10 +274,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (isActive) {
-                    if (activeTab == TAB_HARDWARE) {
+                    if (activeTab == TAB_HARDWARE && !hardwareCtrl.isStaticTabActive()) {
                         hardwareCtrl.refresh(forceStatic = false)
                     }
-                    delay(1_500L)
+                    delay(2_500L)
                 }
             }
         }

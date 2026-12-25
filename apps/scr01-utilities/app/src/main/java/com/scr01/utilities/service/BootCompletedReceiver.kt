@@ -6,12 +6,15 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.SystemClock
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.telegram.TelegramBotService
 import com.scr01.utilities.telegram.TelegramSecurePrefs
 import com.scr01.utilities.tweaks.ChargingThermalEngine
+import com.scr01.utilities.tweaks.DohAdblockController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -19,12 +22,27 @@ import kotlinx.coroutines.launch
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent.action ?: return
         val appCtx = context.applicationContext
 
-        val chargeCfg = ChargingThermalEngine(appCtx).loadConfig()
+        if (action == Intent.ACTION_SHUTDOWN || action == ACTION_QUICKBOOT_POWEROFF) {
+            if (!TelegramSecurePrefs.isEnabledFast(appCtx)) return
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_500L)
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
+
+        if (action != Intent.ACTION_BOOT_COMPLETED) return
+
+        val needGuard = GuardForegroundService.shouldRun(appCtx)
         val tgEnabled = TelegramSecurePrefs.isEnabledFast(appCtx)
-        if (!chargeCfg.cutoffEnabled && !chargeCfg.thermalGuardEnabled && !tgEnabled) {
+        if (!needGuard && !tgEnabled) {
             return
         }
 
@@ -46,12 +64,13 @@ class BootCompletedReceiver : BroadcastReceiver() {
     companion object {
         private const val POST_BOOT_REQ_CODE = 4201
         private const val POST_BOOT_DELAY_MS = 120_000L
+        private const val ACTION_QUICKBOOT_POWEROFF = "android.intent.action.QUICKBOOT_POWEROFF"
 
         fun syncComponentEnabled(context: Context) {
             val appCtx = context.applicationContext
-            val shouldEnable = ChargingThermalEngine(appCtx).loadConfig().let {
-                it.cutoffEnabled || it.thermalGuardEnabled
-            } || TelegramSecurePrefs.isEnabledFast(appCtx)
+            val shouldEnable = ChargingThermalEngine(appCtx).loadConfig().anyGuardActive ||
+                DohAdblockController.isEnabledFast(appCtx) ||
+                TelegramSecurePrefs.isEnabledFast(appCtx)
             appCtx.packageManager.setComponentEnabledSetting(
                 ComponentName(appCtx, BootCompletedReceiver::class.java),
                 if (shouldEnable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -76,15 +95,20 @@ class PostBootStartReceiver : BroadcastReceiver() {
                     waited += 3
                 }
 
-                val chargeCfg = ChargingThermalEngine(appCtx).loadConfig()
-                val tgEnabled = TelegramSecurePrefs.isEnabledFast(appCtx)
-                if (chargeCfg.cutoffEnabled || chargeCfg.thermalGuardEnabled || tgEnabled) {
+                if (GuardForegroundService.shouldRun(appCtx)) {
                     GuardForegroundService.start(appCtx)
                 }
-                if (tgEnabled && TelegramSecurePrefs(appCtx).isEnabled()) {
-                    TelegramBotService.start(appCtx)
-                    if (RootBridge.isConnected()) {
-                        TelegramBotService.notifyBootRootReady(appCtx)
+                val tgEnabled = TelegramSecurePrefs.isEnabledFast(appCtx)
+                if (tgEnabled) {
+                    val tgPrefs = TelegramSecurePrefs.getInstance(appCtx)
+                    if (tgPrefs.isEnabled()) {
+                        TelegramBotService.start(appCtx)
+                        val bm = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        val soc = bm?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)?.takeIf { it >= 0 }
+                            ?: if (RootBridge.isConnected()) RootBridge.readSysNode("/sys/class/power_supply/battery/capacity").toIntOrNull() else null
+                        val dohOn = DohAdblockController.isEnabledFast(appCtx)
+                        val modeLabel = if (tgPrefs.getMode() == TelegramSecurePrefs.MODE_TWO_WAY) "2 chiều" else "Chỉ thông báo"
+                        TelegramBotService.notifyBootStatus(appCtx, RootBridge.isConnected(), soc, dohOn, modeLabel)
                     }
                 }
             } finally {
