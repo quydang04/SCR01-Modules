@@ -1,0 +1,32 @@
+{
+  "note": "KDI Ims configs for specific models + Viettel smsip.",
+  "imsprofile_update": {
+    "profile": [
+      {
+        "name": "VIETTEL VOLTE",
+        "mnoname": "Viettel_VN",
+        "network": [
+          {
+            "type": "lte",
+            "services": ["mmtel", "mmtel-video", "smsip"],
+            "enabled": true
+          },
+          {
+            "type": "wifi",
+            "services": ["mmtel", "mmtel-video", "smsip"],
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "remove_profile": []
+  },
+  "imsswitch_update": {
+    "imsswitch": [
+      {
+        "mnoname": "KDDI_JP",
+        "enableIms": false
+      }
+    ]
+  }
+}

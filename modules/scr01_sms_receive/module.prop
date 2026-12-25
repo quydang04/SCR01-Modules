@@ -1,7 +1,7 @@
 id=scr01_sms_receive
 name=SCR01 SMS Receive
-version=0.1.7
-versionCode=8
-author=Earrmouth / Aaron
-description=Adds SMS send and receive to the SCR01 (SCR01KDU1AVK2).
+version=0.1.8
+versionCode=9
+author=quydang04 (origin by Earrmouth / Aaron)
+description=Adds SMS send and receive to the SCR01 (SCR01KDU1AVK2) with SCR01 Utilities / Fossify Messages support, auto SIM-swap IMS APN (VinaPhone 45202 IPv4-only), and Viettel 45204 IMS smsip runtime fix. Origin by Earrmouth / 27Aaron, Viettel IMS fix adapted from DUY NGUYEN.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_sms_receive/update.json

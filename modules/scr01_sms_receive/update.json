@@ -1,6 +1,6 @@
 {
-  "version": "0.1.7",
-  "versionCode": 8,
-  "zipUrl": "https://github.com/quydang04/SCR01-Modules/releases/download/scr01_sms_receive-v0.1.7/scr01_sms_receive-v0.1.7.zip",
+  "version": "0.1.8",
+  "versionCode": 9,
+  "zipUrl": "https://github.com/quydang04/SCR01-Modules/releases/download/scr01_sms_receive-v0.1.8/scr01_sms_receive-v0.1.8.zip",
   "changelog": "https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_sms_receive/CHANGELOG.md"
 }
