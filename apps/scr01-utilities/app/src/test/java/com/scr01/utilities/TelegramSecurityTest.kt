@@ -1,6 +1,7 @@
 package com.scr01.utilities
 
 import com.scr01.utilities.sms.SmsRepository
+import com.scr01.utilities.telegram.TelegramApiClient
 import com.scr01.utilities.telegram.TelegramAuditLogger
 import com.scr01.utilities.telegram.TelegramCommandRouter
 import com.scr01.utilities.telegram.TelegramConfirmStore
@@ -42,5 +43,20 @@ class TelegramSecurityTest {
         assertEquals("482910", SmsRepository.extractOtp("Ma xac thuc OTP cua ban la 482910."))
         assertEquals("7731", SmsRepository.extractOtp("Your verification code is 7731"))
         assertNull(SmsRepository.extractOtp("Chao ban, toi nay an com nhe!"))
+    }
+
+    @Test
+    fun sendSyntaxNumberParsingWorks() {
+        assertEquals("DATA" to "888", TelegramCommandRouter.parseSendArgs("/send DATA 888"))
+        assertEquals("KTTK 4G" to "191", TelegramCommandRouter.parseSendArgs("/send KTTK 4G 191"))
+        assertEquals("Xin chao" to "+84912345678", TelegramCommandRouter.parseSendArgs("/send Xin chao +84912345678"))
+        assertNull(TelegramCommandRouter.parseSendArgs("/send 888"))
+        assertNull(TelegramCommandRouter.parseSendArgs("/send DATA abc"))
+        assertNull(TelegramCommandRouter.parseSendArgs("/send"))
+    }
+
+    @Test
+    fun escapeHtmlEscapesSpecialChars() {
+        assertEquals("&lt;b&gt;A &amp; B&lt;/b&gt;", TelegramApiClient.escapeHtml("<b>A & B</b>"))
     }
 }

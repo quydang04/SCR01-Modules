@@ -14,6 +14,12 @@ enum class ChargingDecision {
     RESUME_CHARGING
 }
 
+data class ChargingEvalResult(
+    val decision: ChargingDecision,
+    val reason: String,
+    val snapshot: ChargingSnapshot
+)
+
 data class ChargingConfig(
     val cutoffEnabled: Boolean = false,
     val stopPct: Int = 80,
@@ -25,6 +31,9 @@ data class ChargingConfig(
     val thermalResumeChgC: Double = 46.0,
     val manualMode: String = MODE_AUTO
 ) {
+    val anyGuardActive: Boolean
+        get() = cutoffEnabled || thermalGuardEnabled || manualMode != MODE_AUTO
+
     companion object {
         const val MODE_AUTO = "AUTO"
         const val MODE_FORCE_ON = "FORCE_ON"
@@ -91,7 +100,7 @@ class ChargingThermalEngine(context: Context) {
         ChargingSnapshot(soc, status, ac, battC, chgC, currMa, slate, storeLatched, reason)
     }
 
-    suspend fun evaluateAndApply(): Pair<ChargingDecision, String> = withContext(Dispatchers.IO) {
+    suspend fun evaluateAndApply(): ChargingEvalResult = withContext(Dispatchers.IO) {
         val cfg = loadConfig()
         val snap = readSnapshot()
         val (decision, reason) = evaluate(cfg, snap)
@@ -103,7 +112,7 @@ class ChargingThermalEngine(context: Context) {
         if (decision != ChargingDecision.NO_CHANGE) {
             prefs.edit().putString("last_reason", reason).apply()
         }
-        decision to reason
+        ChargingEvalResult(decision, reason, snap)
     }
 
     suspend fun restoreDefaultsNow(): Boolean = withContext(Dispatchers.IO) {

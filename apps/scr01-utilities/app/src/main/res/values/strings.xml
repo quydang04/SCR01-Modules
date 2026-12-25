@@ -229,44 +229,39 @@
     <string name="tw_chip_tg">Telegram</string>
     <string name="tw_chip_sys">System</string>
 
-    <string name="tw_section_network">Mobile Network &amp; TTL Sync</string>
-    <string name="tw_ttl_off">Off</string>
-    <string name="tw_btn_reconnect">Reconnect (10s)</string>
-    <string name="tw_reconnect_confirm_title">Safe Reconnect</string>
-    <string name="tw_reconnect_confirm_body">Turn off mobile data and auto re-enable after 10 seconds?</string>
-    <string name="tw_reconnect_toast">Reconnecting (auto ON in 10s)…</string>
+    <string name="tw_section_network">Network &amp; TTL Tool</string>
+    <string name="tw_nettool_title">SCR01 NetTool</string>
+    <string name="tw_nettool_sub">Manage 4G/5G signal monitor and TTL settings.</string>
     <string name="tw_open_nettool">Open NetTool</string>
-    <string name="tw_ttl_ipc_sent">Sent TTL command (%1$s) to SCR01 NetTool</string>
     <string name="tw_ttl_nettool_missing">SCR01 NetTool is not installed</string>
-    <string name="tw_ttl_helper">Synced with SCR01 NetTool to keep TTL consistent for connected devices.</string>
 
-    <string name="tw_section_data">Data Usage &amp; Live Speed</string>
-    <string name="tw_data_cycle_fmt">Cycle (%1$s): %2$s / %3$s (%4$s)</string>
-    <string name="tw_data_today_lbl">Today</string>
-    <string name="tw_data_speed_lbl">Live speed</string>
-    <string name="tw_btn_data_config">Set limit &amp; reset day (sync MHSHome)</string>
-    <string name="tw_data_dialog_title">Data usage plan</string>
-    <string name="tw_data_hint_gb">Monthly limit (GB)</string>
-    <string name="tw_data_hint_day">Reset day (1–28)</string>
+    <string name="tw_section_adblock_usb">AdBlock (DoH) &amp; USB Tethering</string>
+    <string name="tw_adblock_title">Wi-Fi / USB AdBlock (DoH)</string>
+    <string name="tw_adblock_running_fmt">Active: %1$s · %2$d queries · %3$d blocked · %4$d cached\n%5$s</string>
+    <string name="tw_adblock_idle_fmt">Off · Selected: %1$s\n%2$s</string>
+    <string name="tw_adblock_pdns_kept">Keeps SCR01 Private DNS (%1$s).</string>
+    <string name="tw_adblock_pdns_none">Zero blocklist files on eMMC (RAM LRU cache).</string>
+    <string name="tw_adblock_fallback_warn">DoH fallback active (%2$d×): %1$s</string>
+    <string name="tw_btn_adblock_config">Choose DNS / DoH</string>
+    <string name="tw_adblock_dot_title">Block client DoT bypass (port 853)</string>
+    <string name="tw_adblock_dot_sub">Forces Wi-Fi/USB clients using Private DNS back to DoH AdBlock.</string>
+    <string name="tw_adblock_on_doh">DoH AdBlock enabled (%1$s)</string>
+    <string name="tw_adblock_off">DoH AdBlock disabled (iptables cleared)</string>
+    <string name="tw_doh_dialog_title">DoH AdBlock Server</string>
+    <string name="tw_doh_hint_nextdns">NextDNS Profile ID (e.g. 54ffe5)</string>
+    <string name="tw_doh_hint_custom">Custom DoH URL (https://…)</string>
+    <string name="tw_doh_invalid_nextdns">Invalid NextDNS ID (4–16 alphanumeric chars).</string>
+    <string name="tw_doh_invalid_url">Invalid URL (must start with https://).</string>
+    <string name="tw_doh_saved">Saved DoH preset: %1$s</string>
+    <string name="dialog_current_doh">Current: %1$s\n%2$s</string>
 
-    <string name="tw_section_hotspot">Wi-Fi Hotspot (swlan0) &amp; Clients</string>
-    <string name="tw_btn_softap_edit">Edit SSID / Pass</string>
-    <string name="tw_btn_unblock_all">Unblock all</string>
-    <string name="tw_unblock_all_done">Cleared SCR01_BLOCK rules.</string>
-    <string name="tw_softap_dialog_title">Edit Wi-Fi Hotspot (keeps band/channel)</string>
-    <string name="tw_softap_hint_ssid">New SSID (1–32 bytes)</string>
-    <string name="tw_softap_hint_pass">WPA2 password (≥ 8 chars)</string>
-    <string name="tw_clients_empty">No devices connected to swlan0</string>
-    <string name="tw_clients_header">Connected devices (%1$d)</string>
-    <string name="tw_clients_hint">Tap any connected device to nickname, trust, or block it.</string>
-    <string name="tw_client_trusted">Trusted</string>
-    <string name="tw_client_blocked">Blocked</string>
-    <string name="tw_client_rename">Rename device</string>
-    <string name="tw_client_rename_hint">Device nickname</string>
-    <string name="tw_client_mark_trust">Mark trusted</string>
-    <string name="tw_client_untrust">Remove trusted</string>
-    <string name="tw_client_block">Block (SCR01_BLOCK)</string>
-    <string name="tw_client_unblock">Unblock (SCR01_BLOCK)</string>
+    <string name="tw_usb_title">Auto USB Tethering</string>
+    <string name="tw_usb_sub">Shares network over USB when plugged into PC while keeping ADB active (%1$s).</string>
+
+    <string name="guard_notif_starting">Starting SCR01 Guard…</string>
+    <string name="guard_notif_charge">Battery &amp; Thermal Guard active</string>
+    <string name="guard_notif_doh">DoH AdBlock active (%1$s)</string>
+    <string name="guard_notif_both">Battery/Thermal &amp; DoH (%1$s) active</string>
 
     <string name="tw_section_charging">Battery Protection &amp; Thermal Guard</string>
     <string name="tw_store_mode_warn">store_mode=1 is latched in kernel RAM; reboot once to restore normal store_mode=0.</string>
@@ -292,21 +287,17 @@
     <string name="tw_tg_mode_two_way">2-Way</string>
     <string name="tw_btn_tg_config">Token / Chat ID</string>
     <string name="tw_btn_tg_log">Audit log</string>
-    <string name="tw_tg_dialog_title">Telegram Bot Security</string>
+    <string name="tw_tg_dialog_title">Telegram Bot Settings</string>
     <string name="tw_tg_hint_token">Bot Token (encrypted locally)</string>
     <string name="tw_tg_hint_chat">Allowed Chat ID (numeric)</string>
+    <string name="tw_tg_alerts_header">Push notifications</string>
+    <string name="tw_tg_alert_sms">New SMS / OTP messages</string>
+    <string name="tw_tg_alert_battery">Low battery / cutoff / thermal alerts</string>
+    <string name="tw_tg_alert_boot">Boot complete &amp; Root ready</string>
     <string name="tw_tg_saved">Saved securely (EncryptedSharedPreferences).</string>
     <string name="tw_tg_log_empty">(No audit entries yet)</string>
-
-    <string name="tw_section_usb_adblock">USB Tethering &amp; AdBlock</string>
-    <string name="tw_usb_title">Auto USB Tethering</string>
-    <string name="tw_usb_sub">Shares network over USB when plugged into PC while keeping ADB active (%1$s).</string>
-    <string name="tw_usb_state_fmt">State: %1$s</string>
-    <string name="tw_adblock_title">Wi-Fi Hotspot AdBlock</string>
-    <string name="tw_adblock_note_pdns">Keeps Private DNS (%1$s). Blocks ads via local hotspot DNS only.</string>
-    <string name="tw_adblock_note_default">Systemless OverlayFS hosts blocking without modifying system partitions.</string>
-    <string name="tw_adblock_on">AdBlock enabled (%1$d rules)</string>
-    <string name="tw_adblock_off">AdBlock disabled</string>
+    <string name="tw_tg_log_clear">Clear log</string>
+    <string name="tw_tg_log_cleared">Audit log cleared.</string>
 
     <string name="tw_section_screen">Screen &amp; Power Menu</string>
     <string name="tw_btn_sleep">Turn off screen (1-tap)</string>
@@ -326,12 +317,9 @@
 
     <!-- Current-value dialog banners -->
     <string name="dialog_current_charge">Current: Pause %1$d%% · Resume %2$d%%</string>
-    <string name="dialog_current_data">Current: %1$s GB · Reset day %2$d</string>
-    <string name="dialog_current_softap">Current: %1$s · %2$s</string>
     <string name="dialog_current_tg">Current: Token %1$s · Chat ID %2$s</string>
     <string name="dialog_val_saved">Saved</string>
     <string name="dialog_val_unset">Not set</string>
     <string name="dialog_current_rename">Current name: %1$s</string>
-    <string name="dialog_current_client">MAC: %1$s · Current: %2$s</string>
     <string name="files_compress_label">Archive filename (.zip / .7z / .tar)</string>
 </resources>

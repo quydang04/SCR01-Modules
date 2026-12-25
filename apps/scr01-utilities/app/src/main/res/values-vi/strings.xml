@@ -229,44 +229,39 @@
     <string name="tw_chip_tg">Telegram</string>
     <string name="tw_chip_sys">Hệ thống</string>
 
-    <string name="tw_section_network">Mạng di động &amp; Đồng bộ TTL</string>
-    <string name="tw_ttl_off">Tắt</string>
-    <string name="tw_btn_reconnect">Kết nối lại (10s)</string>
-    <string name="tw_reconnect_confirm_title">Kết nối lại an toàn</string>
-    <string name="tw_reconnect_confirm_body">Tạm ngắt dữ liệu di động và tự bật lại sau 10 giây?</string>
-    <string name="tw_reconnect_toast">Đang kết nối lại (tự bật sau 10s)…</string>
+    <string name="tw_section_network">Mạng &amp; Công cụ TTL</string>
+    <string name="tw_nettool_title">SCR01 NetTool</string>
+    <string name="tw_nettool_sub">Mở nhanh để xem sóng 4G/5G và cấu hình TTL.</string>
     <string name="tw_open_nettool">Mở NetTool</string>
-    <string name="tw_ttl_ipc_sent">Đã gửi lệnh TTL (%1$s) sang SCR01 NetTool</string>
     <string name="tw_ttl_nettool_missing">Chưa cài đặt SCR01 NetTool</string>
-    <string name="tw_ttl_helper">Đồng bộ trực tiếp với SCR01 NetTool để giữ TTL ổn định cho máy phát Wi-Fi.</string>
 
-    <string name="tw_section_data">Lưu lượng mạng &amp; Tốc độ</string>
-    <string name="tw_data_cycle_fmt">Chu kỳ (%1$s): %2$s / %3$s (%4$s)</string>
-    <string name="tw_data_today_lbl">Hôm nay</string>
-    <string name="tw_data_speed_lbl">Tốc độ</string>
-    <string name="tw_btn_data_config">Chỉnh hạn mức &amp; ngày đặt lại (đồng bộ MHSHome)</string>
-    <string name="tw_data_dialog_title">Gói cước dữ liệu</string>
-    <string name="tw_data_hint_gb">Hạn mức tháng (GB)</string>
-    <string name="tw_data_hint_day">Ngày đặt lại (1–28)</string>
+    <string name="tw_section_adblock_usb">Chặn quảng cáo (DoH) &amp; USB Tethering</string>
+    <string name="tw_adblock_title">Chặn quảng cáo Wi-Fi / USB (DoH)</string>
+    <string name="tw_adblock_running_fmt">Đang chạy: %1$s · %2$d truy vấn · %3$d đã chặn · %4$d cache\n%5$s</string>
+    <string name="tw_adblock_idle_fmt">Đang tắt · Đã chọn: %1$s\n%2$s</string>
+    <string name="tw_adblock_pdns_kept">Giữ nguyên Private DNS của SCR01 (%1$s).</string>
+    <string name="tw_adblock_pdns_none">Không ghi blocklist xuống eMMC (dùng cache RAM).</string>
+    <string name="tw_adblock_fallback_warn">Đang dùng DNS dự phòng (%2$d lần): %1$s</string>
+    <string name="tw_btn_adblock_config">Chọn DNS / DoH</string>
+    <string name="tw_adblock_dot_title">Chặn máy khách lách DoT (cổng 853)</string>
+    <string name="tw_adblock_dot_sub">Ép máy khách Wi-Fi/USB bật Private DNS quay về DoH AdBlock.</string>
+    <string name="tw_adblock_on_doh">Đã bật AdBlock DoH (%1$s)</string>
+    <string name="tw_adblock_off">Đã tắt AdBlock DoH (đã gỡ rule iptables)</string>
+    <string name="tw_doh_dialog_title">Cấu hình máy chủ DoH</string>
+    <string name="tw_doh_hint_nextdns">Mã Profile NextDNS (vd: 54ffe5)</string>
+    <string name="tw_doh_hint_custom">Custom DoH URL (https://…)</string>
+    <string name="tw_doh_invalid_nextdns">Mã NextDNS không hợp lệ (4–16 ký tự chữ/số).</string>
+    <string name="tw_doh_invalid_url">URL không hợp lệ (phải bắt đầu bằng https://).</string>
+    <string name="tw_doh_saved">Đã lưu máy chủ DoH: %1$s</string>
+    <string name="dialog_current_doh">Hiện tại: %1$s\n%2$s</string>
 
-    <string name="tw_section_hotspot">Điểm phát Wi-Fi (swlan0) &amp; Thiết bị</string>
-    <string name="tw_btn_softap_edit">Đổi tên / Mật khẩu Wi-Fi</string>
-    <string name="tw_btn_unblock_all">Bỏ chặn tất cả</string>
-    <string name="tw_unblock_all_done">Đã gỡ toàn bộ rule SCR01_BLOCK.</string>
-    <string name="tw_softap_dialog_title">Đổi Wi-Fi Hotspot (giữ nguyên băng tần/kênh)</string>
-    <string name="tw_softap_hint_ssid">Tên Wi-Fi mới (1–32 byte)</string>
-    <string name="tw_softap_hint_pass">Mật khẩu WPA2 (≥ 8 ký tự)</string>
-    <string name="tw_clients_empty">Chưa có thiết bị nào kết nối</string>
-    <string name="tw_clients_header">Thiết bị đang kết nối (%1$d)</string>
-    <string name="tw_clients_hint">Chạm vào thiết bị bên dưới để đặt tên, đánh dấu tin cậy hoặc chặn mạng.</string>
-    <string name="tw_client_trusted">Tin cậy</string>
-    <string name="tw_client_blocked">Đang chặn</string>
-    <string name="tw_client_rename">Đặt tên thiết bị</string>
-    <string name="tw_client_rename_hint">Tên gợi nhớ</string>
-    <string name="tw_client_mark_trust">Đánh dấu tin cậy</string>
-    <string name="tw_client_untrust">Bỏ tin cậy</string>
-    <string name="tw_client_block">Chặn thiết bị (SCR01_BLOCK)</string>
-    <string name="tw_client_unblock">Bỏ chặn (SCR01_BLOCK)</string>
+    <string name="tw_usb_title">Tự bật USB Tethering</string>
+    <string name="tw_usb_sub">Tự chia sẻ mạng qua cáp USB khi cắm PC, vẫn giữ kết nối ADB (%1$s).</string>
+
+    <string name="guard_notif_starting">Đang khởi động SCR01 Guard…</string>
+    <string name="guard_notif_charge">Đang bảo vệ Pin &amp; Nhiệt độ</string>
+    <string name="guard_notif_doh">AdBlock DoH đang chạy (%1$s)</string>
+    <string name="guard_notif_both">Pin/Nhiệt &amp; AdBlock DoH (%1$s)</string>
 
     <string name="tw_section_charging">Bảo vệ pin &amp; Quá nhiệt</string>
     <string name="tw_store_mode_warn">store_mode=1 đang kẹt trong RAM kernel; hãy khởi động lại máy 1 lần để về store_mode=0.</string>
@@ -292,21 +287,17 @@
     <string name="tw_tg_mode_two_way">2 chiều</string>
     <string name="tw_btn_tg_config">Token / Chat ID</string>
     <string name="tw_btn_tg_log">Nhật ký Bot</string>
-    <string name="tw_tg_dialog_title">Bảo mật Telegram Bot</string>
+    <string name="tw_tg_dialog_title">Cài đặt Telegram Bot</string>
     <string name="tw_tg_hint_token">Bot Token (mã hóa cục bộ)</string>
     <string name="tw_tg_hint_chat">Chat ID được phép (số)</string>
+    <string name="tw_tg_alerts_header">Thông báo đẩy</string>
+    <string name="tw_tg_alert_sms">Tin nhắn SMS / mã OTP mới</string>
+    <string name="tw_tg_alert_battery">Cảnh báo pin yếu / ngắt sạc / quá nhiệt</string>
+    <string name="tw_tg_alert_boot">Khởi động xong &amp; Root sẵn sàng</string>
     <string name="tw_tg_saved">Đã lưu an toàn (EncryptedSharedPreferences).</string>
     <string name="tw_tg_log_empty">(Chưa có nhật ký nào)</string>
-
-    <string name="tw_section_usb_adblock">USB Tethering &amp; Chặn quảng cáo</string>
-    <string name="tw_usb_title">Tự bật USB Tethering</string>
-    <string name="tw_usb_sub">Tự chia sẻ mạng qua cáp USB khi cắm PC, vẫn giữ kết nối ADB (%1$s).</string>
-    <string name="tw_usb_state_fmt">Trạng thái: %1$s</string>
-    <string name="tw_adblock_title">Chặn quảng cáo Wi-Fi (AdBlock)</string>
-    <string name="tw_adblock_note_pdns">Giữ nguyên Private DNS (%1$s). Chỉ chặn quảng cáo qua DNS cục bộ của điểm phát Wi-Fi.</string>
-    <string name="tw_adblock_note_default">Chặn quảng cáo bằng hosts ảo (OverlayFS), không đụng phân vùng hệ thống.</string>
-    <string name="tw_adblock_on">Đã bật AdBlock (%1$d tên miền)</string>
-    <string name="tw_adblock_off">Đã tắt AdBlock</string>
+    <string name="tw_tg_log_clear">Xóa nhật ký</string>
+    <string name="tw_tg_log_cleared">Đã xóa nhật ký Bot.</string>
 
     <string name="tw_section_screen">Màn hình &amp; Nguồn</string>
     <string name="tw_btn_sleep">Tắt màn hình 1 chạm</string>
@@ -326,12 +317,9 @@
 
     <!-- Current-value dialog banners -->
     <string name="dialog_current_charge">Hiện tại: Ngắt %1$d%% · Sạc lại %2$d%%</string>
-    <string name="dialog_current_data">Hiện tại: %1$s GB · Đặt lại ngày %2$d</string>
-    <string name="dialog_current_softap">Hiện tại: %1$s · %2$s</string>
     <string name="dialog_current_tg">Hiện tại: Token %1$s · Chat ID %2$s</string>
     <string name="dialog_val_saved">Đã lưu</string>
     <string name="dialog_val_unset">Chưa đặt</string>
     <string name="dialog_current_rename">Tên hiện tại: %1$s</string>
-    <string name="dialog_current_client">MAC: %1$s · Hiện tại: %2$s</string>
     <string name="files_compress_label">Tên tệp nén (.zip / .7z / .tar)</string>
 </resources>

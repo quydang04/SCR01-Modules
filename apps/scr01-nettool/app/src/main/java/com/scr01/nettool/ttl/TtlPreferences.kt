@@ -2,11 +2,13 @@ package com.scr01.nettool.ttl
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.scr01.nettool.receiver.BootCompletedReceiver
 
 class TtlPreferences(context: Context) {
 
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadConfig(): TtlConfig {
         val modeName = prefs.getString(KEY_MODE, TtlMode.AUTO.name)
@@ -34,6 +36,7 @@ class TtlPreferences(context: Context) {
             .putBoolean(KEY_KEEP_ALIVE, config.keepAlive)
             .putBoolean(KEY_DISABLE_TETHER_OFFLOAD, config.disableTetherOffload)
             .apply()
+        BootCompletedReceiver.syncComponentEnabled(appContext)
     }
 
     fun getThemeMode(): String = prefs.getString(KEY_THEME_MODE, THEME_SYSTEM) ?: THEME_SYSTEM

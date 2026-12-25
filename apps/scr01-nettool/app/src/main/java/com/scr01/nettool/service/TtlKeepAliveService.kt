@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -45,6 +46,10 @@ class TtlKeepAliveService : Service() {
         }
 
         override fun onLost(network: Network) {
+            scheduleVerifyAndReapply()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
             scheduleVerifyAndReapply()
         }
     }
@@ -122,7 +127,8 @@ class TtlKeepAliveService : Service() {
         if (watchdogJob?.isActive == true) return
         watchdogJob = scope.launch {
             while (isActive) {
-                delay(60_000L)
+                // NetworkCallback handles immediate changes; slow 15m safety net avoids waking CPU every minute
+                delay(15 * 60_000L)
                 verifyOrReapply()
             }
         }

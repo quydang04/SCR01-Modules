@@ -15,6 +15,9 @@ object TtlEngine {
 
     val CELLULAR_IFACES = listOf("rmnet+", "v4-rmnet+", "ccmni+", "seth_lte+")
 
+    @Volatile
+    private var cachedCaps: KernelCapabilities? = null
+
     fun parseTargets(procText: String): Set<String> =
         procText.lineSequence()
             .map { it.trim() }
@@ -189,6 +192,7 @@ object TtlEngine {
     }
 
     suspend fun probeCapabilities(): KernelCapabilities {
+        cachedCaps?.let { return it }
         val script = """
             echo "::UID::"
             id -u
@@ -211,47 +215,58 @@ object TtlEngine {
         if (!res.isSuccess) {
             return KernelCapabilities(hasRoot = false)
         }
-        return parseCapabilities(splitSections(res.stdout))
+        val caps = parseCapabilities(splitSections(res.stdout))
+        if (caps.hasRoot) {
+            cachedCaps = caps
+        }
+        return caps
     }
 
     suspend fun readStatus(context: Context? = null, lastError: String? = null): TtlStatus {
-        val script = """
-            echo "::UID::"
-            id -u
-            echo "::SYSCTL::"
-            command -v sysctl 2>/dev/null || true
-            echo "::IPT::"
-            command -v iptables 2>/dev/null || true
-            echo "::IP6T::"
-            command -v ip6tables 2>/dev/null || true
-            echo "::T4::"
-            cat /proc/net/ip_tables_targets 2>/dev/null || true
-            echo "::T6::"
-            cat /proc/net/ip6_tables_targets 2>/dev/null || true
-            echo "::M4::"
-            cat /proc/net/ip_tables_matches 2>/dev/null || true
-            echo "::M6::"
-            cat /proc/net/ip6_tables_matches 2>/dev/null || true
-            echo "::IP4::"
-            cat /proc/sys/net/ipv4/ip_default_ttl 2>/dev/null || true
-            echo "::IP6::"
-            for f in /proc/sys/net/ipv6/conf/*/hop_limit; do
-                [ -r "${'$'}f" ] && cat "${'$'}f" 2>/dev/null || true
-            done
-            echo "::CHAIN4::"
-            iptables -w 2 -t mangle -S $CHAIN_NAME 2>/dev/null || true
-            echo "::CHAIN6::"
-            ip6tables -w 2 -t mangle -S $CHAIN_NAME 2>/dev/null || true
-            echo "::NFQ::"
-            if [ -f $NFQ_PIDFILE ]; then
-                PID=$(cat $NFQ_PIDFILE 2>/dev/null)
-                if [ -n "${'$'}PID" ] && [ -d "/proc/${'$'}PID" ]; then
-                    readlink "/proc/${'$'}PID/exe" 2>/dev/null || tr '\0' ' ' < "/proc/${'$'}PID/cmdline" 2>/dev/null || true
-                fi
-            fi
-            echo "::OFFLOAD::"
-            settings get global tether_offload_disabled 2>/dev/null || true
-        """.trimIndent()
+        val knownCaps = cachedCaps
+        val includeCapsProbe = knownCaps == null
+        val includeOffloadShell = context == null
+        val script = buildString {
+            appendLine("echo \"::UID::\"")
+            appendLine("id -u")
+            if (includeCapsProbe) {
+                appendLine("echo \"::SYSCTL::\"")
+                appendLine("command -v sysctl 2>/dev/null || true")
+                appendLine("echo \"::IPT::\"")
+                appendLine("command -v iptables 2>/dev/null || true")
+                appendLine("echo \"::IP6T::\"")
+                appendLine("command -v ip6tables 2>/dev/null || true")
+                appendLine("echo \"::T4::\"")
+                appendLine("cat /proc/net/ip_tables_targets 2>/dev/null || true")
+                appendLine("echo \"::T6::\"")
+                appendLine("cat /proc/net/ip6_tables_targets 2>/dev/null || true")
+                appendLine("echo \"::M4::\"")
+                appendLine("cat /proc/net/ip_tables_matches 2>/dev/null || true")
+                appendLine("echo \"::M6::\"")
+                appendLine("cat /proc/net/ip6_tables_matches 2>/dev/null || true")
+            }
+            appendLine("echo \"::IP4::\"")
+            appendLine("cat /proc/sys/net/ipv4/ip_default_ttl 2>/dev/null || true")
+            appendLine("echo \"::IP6::\"")
+            appendLine("for f in /proc/sys/net/ipv6/conf/*/hop_limit; do")
+            appendLine("    [ -r \"\$f\" ] && cat \"\$f\" 2>/dev/null || true")
+            appendLine("done")
+            appendLine("echo \"::CHAIN4::\"")
+            appendLine("iptables -w 2 -t mangle -S $CHAIN_NAME 2>/dev/null || true")
+            appendLine("echo \"::CHAIN6::\"")
+            appendLine("ip6tables -w 2 -t mangle -S $CHAIN_NAME 2>/dev/null || true")
+            appendLine("echo \"::NFQ::\"")
+            appendLine("if [ -f $NFQ_PIDFILE ]; then")
+            appendLine("    PID=\$(cat $NFQ_PIDFILE 2>/dev/null)")
+            appendLine("    if [ -n \"\$PID\" ] && [ -d \"/proc/\$PID\" ]; then")
+            appendLine("        readlink \"/proc/\$PID/exe\" 2>/dev/null || tr '\\0' ' ' < \"/proc/\$PID/cmdline\" 2>/dev/null || true")
+            appendLine("    fi")
+            appendLine("fi")
+            if (includeOffloadShell) {
+                appendLine("echo \"::OFFLOAD::\"")
+                appendLine("settings get global tether_offload_disabled 2>/dev/null || true")
+            }
+        }
 
         val res = RootShell.exec(script, timeoutMs = 6_000L)
         if (!res.isSuccess) {
@@ -262,13 +277,20 @@ object TtlEngine {
             )
         }
         val sections = splitSections(res.stdout)
-        val caps = parseCapabilities(sections)
-        if (!caps.hasRoot) {
+        val hasRootNow = sections["UID"]?.trim() == "0"
+        if (!hasRootNow) {
             return TtlStatus(
                 rootAvailable = false,
-                capabilities = caps,
+                capabilities = KernelCapabilities(hasRoot = false),
                 lastError = lastError
             )
+        }
+        val caps = if (knownCaps != null) {
+            knownCaps
+        } else {
+            parseCapabilities(sections).also {
+                if (it.hasRoot) cachedCaps = it
+            }
         }
         val ipv4 = parseIpv4Sysctl(sections["IP4"].orEmpty())
         val ipv6 = parseIpv6Sysctl(sections["IP6"].orEmpty())
@@ -278,9 +300,7 @@ object TtlEngine {
         val offloadDisabled = if (context != null) {
             runCatching {
                 Settings.Global.getInt(context.contentResolver, "tether_offload_disabled", 0) == 1
-            }.getOrElse {
-                sections["OFFLOAD"].orEmpty().trim() == "1"
-            }
+            }.getOrDefault(false)
         } else {
             sections["OFFLOAD"].orEmpty().trim() == "1"
         }
@@ -433,6 +453,7 @@ object TtlEngine {
         val script = """
             ${buildMangleCleanupScript()}
             ${buildKillNfqScript()}
+            rm -f $NFQ_LOGFILE $NFQ_PIDFILE 2>/dev/null || true
             echo $DEFAULT_TTL > /proc/sys/net/ipv4/ip_default_ttl 2>/dev/null || true
             for f in /proc/sys/net/ipv6/conf/*/hop_limit; do
                 [ -w "${'$'}f" ] && echo $DEFAULT_TTL > "${'$'}f" 2>/dev/null || true

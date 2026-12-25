@@ -8,9 +8,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.SystemClock
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.scr01.utilities.R
+import com.scr01.utilities.net.NetworkGeoRepository
 import com.scr01.utilities.root.PathSafetyGuard
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.StructuredCommands
@@ -31,6 +33,10 @@ class HardwareRepository(context: Context) {
 
     private var lastCpuTotal = 0L
     private var lastCpuIdle = 0L
+    private var lastCpuLoadStr = "--"
+
+    private var cachedTtlLabel = "--"
+    private var cachedTtlTimeMs = 0L
 
     private var staticLoaded = false
     private var cachedStaticOverview = emptyList<HwRow>()
@@ -47,6 +53,7 @@ class HardwareRepository(context: Context) {
 
     fun invalidateStaticCache() {
         staticLoaded = false
+        cachedTtlTimeMs = 0L
     }
 
     private fun readNode(path: String): String {
@@ -62,6 +69,33 @@ class HardwareRepository(context: Context) {
             val cls = Class.forName("android.os.SystemProperties")
             cls.getMethod("get", String::class.java).invoke(null, key) as? String ?: ""
         }.getOrDefault("")
+    }
+
+    private fun readTtlLabelCached(): String {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedTtlTimeMs > 0L && (now - cachedTtlTimeMs) < TTL_CACHE_MS) {
+            return cachedTtlLabel
+        }
+        val label = TtlStatusReader.read().shortLabel
+        cachedTtlLabel = label
+        cachedTtlTimeMs = now
+        return label
+    }
+
+    private fun readCpuLoad(): String {
+        val cpuTotals = HardwareParsers.parseCpuStatTotals(readNode("/proc/stat"))
+        if (cpuTotals != null && lastCpuTotal > 0L && cpuTotals.first > lastCpuTotal) {
+            val dTotal = cpuTotals.first - lastCpuTotal
+            val dIdle = cpuTotals.second - lastCpuIdle
+            val pct = ((dTotal - dIdle) * 100.0 / dTotal).coerceIn(0.0, 100.0)
+            lastCpuTotal = cpuTotals.first
+            lastCpuIdle = cpuTotals.second
+            lastCpuLoadStr = String.format(Locale.US, "%.1f%%", pct)
+        } else if (cpuTotals != null) {
+            lastCpuTotal = cpuTotals.first
+            lastCpuIdle = cpuTotals.second
+        }
+        return lastCpuLoadStr
     }
 
     private fun loadStaticIfNeeded() {
@@ -154,175 +188,186 @@ class HardwareRepository(context: Context) {
         }
     }
 
+    /**
+     * Reads ONLY the sysfs/proc/IPC nodes required for [onlyTab] (or all tabs when null).
+     * Dramatically reduces CPU wake-ups, battery drain, and root IPC overhead.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun readSnapshot(): HardwareSnapshot = withContext(Dispatchers.IO) {
+    suspend fun readSnapshot(onlyTab: HardwareTab? = null, forceGeoRefresh: Boolean = false): HardwareSnapshot = withContext(Dispatchers.IO) {
         loadStaticIfNeeded()
+        val hasPerm = hasCellPermissions()
+        val map = mutableMapOf<HardwareTab, List<HwCard>>()
 
-        val uptime = HardwareParsers.formatUptime(readNode("/proc/uptime"))
-        val loadavg = readNode("/proc/loadavg").split(' ').take(3).joinToString(" / ").ifBlank { "--" }
+        if (onlyTab == null || onlyTab == HardwareTab.OVERVIEW) {
+            val uptime = HardwareParsers.formatUptime(readNode("/proc/uptime"))
+            val loadavg = readNode("/proc/loadavg").split(' ').take(3).joinToString(" / ").ifBlank { "--" }
+            val cpuLoadStr = readCpuLoad()
+            val memMap = HardwareParsers.parseMemInfoKb(readNode("/proc/meminfo"))
+            val memTotal = (memMap["MemTotal"] ?: 0L) * 1024L
+            val memAvail = (memMap["MemAvailable"] ?: 0L) * 1024L
+            val bmIntent = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = readNode("/sys/class/power_supply/battery/capacity")
+                .ifBlank { bmIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)?.takeIf { it >= 0 }?.toString() ?: "--" }
+            val status = readNode("/sys/class/power_supply/battery/status").ifBlank { "--" }
+            val battTempC = HardwareParsers.parseTempTenthsC(readNode("/sys/class/power_supply/battery/temp"))
+                ?: bmIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1000)?.takeIf { it > -500 }?.div(10.0)
+            val ttlState = readTtlLabelCached()
 
-        // CPU live load
-        val cpuTotals = HardwareParsers.parseCpuStatTotals(readNode("/proc/stat"))
-        val cpuLoadStr = if (cpuTotals != null && lastCpuTotal > 0L && cpuTotals.first > lastCpuTotal) {
-            val dTotal = cpuTotals.first - lastCpuTotal
-            val dIdle = cpuTotals.second - lastCpuIdle
-            val pct = ((dTotal - dIdle) * 100.0 / dTotal).coerceIn(0.0, 100.0)
-            lastCpuTotal = cpuTotals.first
-            lastCpuIdle = cpuTotals.second
-            String.format(Locale.US, "%.1f%%", pct)
-        } else {
-            if (cpuTotals != null) {
-                lastCpuTotal = cpuTotals.first
-                lastCpuIdle = cpuTotals.second
-            }
-            "--"
+            val liveOverviewCard = HwCard(
+                appCtx.getString(R.string.hw_card_live_summary),
+                listOf(
+                    HwRow(appCtx.getString(R.string.hw_lbl_uptime), uptime),
+                    HwRow(appCtx.getString(R.string.hw_lbl_load_avg), loadavg),
+                    HwRow(appCtx.getString(R.string.hw_lbl_cpu_load), cpuLoadStr),
+                    HwRow(appCtx.getString(R.string.hw_lbl_ram_free_total), "${HardwareParsers.formatBytes(memAvail)} / ${HardwareParsers.formatBytes(memTotal)}"),
+                    HwRow(appCtx.getString(R.string.hw_lbl_battery), "$level% · ${battTempC?.let { String.format(Locale.US, "%.1f°C", it) } ?: "--"} · $status"),
+                    HwRow(appCtx.getString(R.string.hw_lbl_ttl), ttlState)
+                )
+            )
+            map[HardwareTab.OVERVIEW] = listOf(liveOverviewCard, HwCard(appCtx.getString(R.string.hw_card_device_fw), cachedStaticOverview))
         }
 
-        val c0Freq = readNode("/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq").toLongOrNull()?.div(1000)?.let { "$it MHz" } ?: "--"
-        val c6Freq = readNode("/sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq").toLongOrNull()?.div(1000)?.let { "$it MHz" } ?: "--"
-        val (gpuFreq, gpuLoad) = HardwareParsers.parseGpuVarDump(readNode("/proc/gpufreq/gpufreq_var_dump"))
-        val backlight = readNode("/sys/class/backlight/panel/brightness").ifBlank { "--" }
+        if (onlyTab == null || onlyTab == HardwareTab.SOC_GPU) {
+            val cpuLoadStr = readCpuLoad()
+            val c0Freq = readNode("/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq").toLongOrNull()?.div(1000)?.let { "$it MHz" } ?: "--"
+            val c6Freq = readNode("/sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq").toLongOrNull()?.div(1000)?.let { "$it MHz" } ?: "--"
+            val (gpuFreq, gpuLoad) = HardwareParsers.parseGpuVarDump(readNode("/proc/gpufreq/gpufreq_var_dump"))
+            val backlight = readNode("/sys/class/backlight/panel/brightness").ifBlank { "--" }
 
-        // Battery live (exact verified units)
-        val bmIntent = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = readNode("/sys/class/power_supply/battery/capacity")
-            .ifBlank { bmIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)?.takeIf { it >= 0 }?.toString() ?: "--" }
-        val status = readNode("/sys/class/power_supply/battery/status").ifBlank { "--" }
-        val chgType = readNode("/sys/class/power_supply/battery/charging_type").ifBlank { "--" }
-        val voltV = HardwareParsers.parseVoltageUvToVolts(readNode("/sys/class/power_supply/battery/voltage_now"))
-            ?: bmIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 }?.div(1000.0)
-        val currMa = HardwareParsers.parseCurrentUaToMa(readNode("/sys/class/power_supply/battery/batt_current_ua_now"))
-            ?: readNode("/sys/class/power_supply/battery/current_now").toDoubleOrNull()
-        val battTempC = HardwareParsers.parseTempTenthsC(readNode("/sys/class/power_supply/battery/temp"))
-            ?: bmIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1000)?.takeIf { it > -500 }?.div(10.0)
-        val chgTempC = HardwareParsers.parseTempTenthsC(readNode("/sys/class/power_supply/battery/chg_temp"))
+            val socLiveCard = HwCard(
+                appCtx.getString(R.string.hw_card_live_clocks),
+                listOf(
+                    HwRow(appCtx.getString(R.string.hw_lbl_cpu_total_load), cpuLoadStr),
+                    HwRow("A55 Cluster (policy0)", c0Freq),
+                    HwRow("A76 Cluster (policy6)", c6Freq),
+                    HwRow(appCtx.getString(R.string.hw_lbl_gpu_freq_load), "$gpuFreq · $gpuLoad"),
+                    HwRow(appCtx.getString(R.string.hw_lbl_backlight), "$backlight / 306")
+                )
+            )
+            map[HardwareTab.SOC_GPU] = listOf(socLiveCard, HwCard(appCtx.getString(R.string.hw_card_hw_topology), cachedStaticSoc))
+        }
 
-        // Thermal zones (strictly verified valid zones only)
-        val thermalRows = mutableListOf<HwRow>()
-        val validZones = listOf(
-            "thermal_zone4", "thermal_zone1", "thermal_zone2",
-            "thermal_zone3", "thermal_zone7", "thermal_zone23",
-            "thermal_zone6", "thermal_zone25"
-        )
-        validZones.forEach { z ->
-            val type = readNode("/sys/class/thermal/$z/type")
-            if (type.isNotBlank() && HardwareParsers.isValidThermalZone(z, type)) {
-                val c = HardwareParsers.parseTempMilliC(readNode("/sys/class/thermal/$z/temp"))
-                if (c != null) {
-                    thermalRows.add(HwRow(HardwareParsers.labelForThermalType(type), String.format(Locale.US, "%.1f °C", c)))
+        if (onlyTab == null || onlyTab == HardwareTab.BATTERY_THERMAL) {
+            val bmIntent = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = readNode("/sys/class/power_supply/battery/capacity")
+                .ifBlank { bmIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)?.takeIf { it >= 0 }?.toString() ?: "--" }
+            val status = readNode("/sys/class/power_supply/battery/status").ifBlank { "--" }
+            val chgType = readNode("/sys/class/power_supply/battery/charging_type").ifBlank { "--" }
+            val voltV = HardwareParsers.parseVoltageUvToVolts(readNode("/sys/class/power_supply/battery/voltage_now"))
+                ?: bmIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 }?.div(1000.0)
+            val currMa = HardwareParsers.parseCurrentUaToMa(readNode("/sys/class/power_supply/battery/batt_current_ua_now"))
+                ?: readNode("/sys/class/power_supply/battery/current_now").toDoubleOrNull()
+            val battTempC = HardwareParsers.parseTempTenthsC(readNode("/sys/class/power_supply/battery/temp"))
+                ?: bmIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1000)?.takeIf { it > -500 }?.div(10.0)
+            val chgTempC = HardwareParsers.parseTempTenthsC(readNode("/sys/class/power_supply/battery/chg_temp"))
+
+            val thermalRows = mutableListOf<HwRow>()
+            val validZones = listOf(
+                "thermal_zone4", "thermal_zone1", "thermal_zone2",
+                "thermal_zone3", "thermal_zone7", "thermal_zone23",
+                "thermal_zone6", "thermal_zone25"
+            )
+            validZones.forEach { z ->
+                val type = readNode("/sys/class/thermal/$z/type")
+                if (type.isNotBlank() && HardwareParsers.isValidThermalZone(z, type)) {
+                    val c = HardwareParsers.parseTempMilliC(readNode("/sys/class/thermal/$z/temp"))
+                    if (c != null) {
+                        thermalRows.add(HwRow(HardwareParsers.labelForThermalType(type), String.format(Locale.US, "%.1f °C", c)))
+                    }
                 }
             }
-        }
-        listOf(
-            "sec-ap-thermistor" to "SEC AP Thermistor",
-            "sec-cp-thermistor" to "SEC CP Thermistor",
-            "sec-pa-thermistor" to "SEC PA Thermistor",
-            "sec-wf-thermistor" to "SEC Wi-Fi Thermistor"
-        ).forEach { (dir, label) ->
-            val c = HardwareParsers.parseTempTenthsC(readNode("/sys/class/sec/$dir/temperature"))
-            if (c != null) {
-                thermalRows.add(HwRow(label, String.format(Locale.US, "%.1f °C", c)))
+            listOf(
+                "sec-ap-thermistor" to "SEC AP Thermistor",
+                "sec-cp-thermistor" to "SEC CP Thermistor",
+                "sec-pa-thermistor" to "SEC PA Thermistor",
+                "sec-wf-thermistor" to "SEC Wi-Fi Thermistor"
+            ).forEach { (dir, label) ->
+                val c = HardwareParsers.parseTempTenthsC(readNode("/sys/class/sec/$dir/temperature"))
+                if (c != null) {
+                    thermalRows.add(HwRow(label, String.format(Locale.US, "%.1f °C", c)))
+                }
             }
+
+            val battLiveRows = listOf(
+                HwRow(appCtx.getString(R.string.hw_lbl_level_status), "$level% · $status ($chgType)"),
+                HwRow(appCtx.getString(R.string.hw_lbl_voltage), voltV?.let { String.format(Locale.US, "%.3f V", it) } ?: "--"),
+                HwRow(appCtx.getString(R.string.hw_lbl_current), currMa?.let { String.format(Locale.US, "%.0f mA", it) } ?: "--"),
+                HwRow(appCtx.getString(R.string.hw_lbl_power), HardwareParsers.formatPowerWatts(voltV, currMa)),
+                HwRow(appCtx.getString(R.string.hw_lbl_batt_temp), battTempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "--"),
+                HwRow(appCtx.getString(R.string.hw_lbl_chg_temp), chgTempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "--")
+            )
+            map[HardwareTab.BATTERY_THERMAL] = listOf(
+                HwCard(appCtx.getString(R.string.hw_card_batt_live), battLiveRows),
+                HwCard(appCtx.getString(R.string.hw_card_thermal), thermalRows),
+                HwCard(appCtx.getString(R.string.hw_card_batt_design), cachedStaticBattery)
+            )
         }
 
-        // RAM / ZRAM / PSI
-        val memMap = HardwareParsers.parseMemInfoKb(readNode("/proc/meminfo"))
-        val memTotal = (memMap["MemTotal"] ?: 0L) * 1024L
-        val memAvail = (memMap["MemAvailable"] ?: 0L) * 1024L
-        val zramSize = readNode("/sys/block/zram0/disksize").toLongOrNull() ?: 0L
-        val zramAlgo = readNode("/sys/block/zram0/comp_algorithm").ifBlank { "--" }
-        val zramMm = readNode("/sys/block/zram0/mm_stat").split(Regex("\\s+"))
-        val zramOrig = zramMm.getOrNull(0)?.toLongOrNull() ?: 0L
-        val zramComp = zramMm.getOrNull(1)?.toLongOrNull() ?: 0L
-        val psiCpu = readNode("/proc/pressure/cpu").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
-        val psiMem = readNode("/proc/pressure/memory").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
-        val psiIo = readNode("/proc/pressure/io").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
+        if (onlyTab == null || onlyTab == HardwareTab.RAM_EMMC) {
+            val memMap = HardwareParsers.parseMemInfoKb(readNode("/proc/meminfo"))
+            val memTotal = (memMap["MemTotal"] ?: 0L) * 1024L
+            val memAvail = (memMap["MemAvailable"] ?: 0L) * 1024L
+            val zramSize = readNode("/sys/block/zram0/disksize").toLongOrNull() ?: 0L
+            val zramAlgo = readNode("/sys/block/zram0/comp_algorithm").ifBlank { "--" }
+            val zramMm = readNode("/sys/block/zram0/mm_stat").split(Regex("\\s+"))
+            val zramOrig = zramMm.getOrNull(0)?.toLongOrNull() ?: 0L
+            val zramComp = zramMm.getOrNull(1)?.toLongOrNull() ?: 0L
+            val psiCpu = readNode("/proc/pressure/cpu").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
+            val psiMem = readNode("/proc/pressure/memory").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
+            val psiIo = readNode("/proc/pressure/io").lineSequence().firstOrNull()?.substringAfter("some ")?.substringBefore(" total") ?: "--"
+            val dataAvail = PathSafetyGuard.getDataAvailableBytes()
+            val dataTotal = PathSafetyGuard.getDataTotalBytes()
 
-        val dataAvail = PathSafetyGuard.getDataAvailableBytes()
-        val dataTotal = PathSafetyGuard.getDataTotalBytes()
+            val ramLiveCard = HwCard(
+                appCtx.getString(R.string.hw_card_ram_zram),
+                listOf(
+                    HwRow(appCtx.getString(R.string.hw_lbl_ram_avail), "${HardwareParsers.formatBytes(memAvail)} / ${HardwareParsers.formatBytes(memTotal)}"),
+                    HwRow(appCtx.getString(R.string.hw_lbl_zram_used), "${HardwareParsers.formatBytes(zramOrig)} (cmp ${HardwareParsers.formatBytes(zramComp)}) / ${HardwareParsers.formatBytes(zramSize)}"),
+                    HwRow(appCtx.getString(R.string.hw_lbl_zram_algo), zramAlgo),
+                    HwRow("PSI CPU", psiCpu),
+                    HwRow("PSI Memory", psiMem),
+                    HwRow("PSI I/O", psiIo),
+                    HwRow(appCtx.getString(R.string.hw_lbl_data_free), "${HardwareParsers.formatBytes(dataAvail)} / ${HardwareParsers.formatBytes(dataTotal)}")
+                )
+            )
+            map[HardwareTab.RAM_EMMC] = listOf(ramLiveCard, HwCard(appCtx.getString(R.string.hw_card_emmc), cachedStaticEmmc))
+        }
 
-        // Network & Modem
-        val hasPerm = hasCellPermissions()
-        val operator = runCatching { tm.networkOperatorName }.getOrDefault("").ifBlank { "--" }
-        val plmn = runCatching { tm.networkOperator }.getOrDefault("").ifBlank { "--" }
-        val netRows = mutableListOf(
-            HwRow(appCtx.getString(R.string.hw_lbl_operator), "$operator ($plmn)")
-        )
-        if (hasPerm) {
-            val cells = runCatching { netMonster.getCells() }.getOrDefault(emptyList())
-            val primary = cells.firstOrNull()
-            netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_cells), "${cells.size} (${primary?.javaClass?.simpleName ?: "--"})"))
-            primary?.let { c ->
-                netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_primary_band), c.band?.name ?: "--"))
-                netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_primary_rsrp), "${c.signal?.let { s -> s.dbm } ?: "--"} dBm"))
+        if (onlyTab == null || onlyTab == HardwareTab.NETWORK_MODEM) {
+            val operator = runCatching { tm.networkOperatorName }.getOrDefault("").ifBlank { "--" }
+            val plmn = runCatching { tm.networkOperator }.getOrDefault("").ifBlank { "--" }
+            val netRows = mutableListOf(
+                HwRow(appCtx.getString(R.string.hw_lbl_operator), "$operator ($plmn)")
+            )
+            if (hasPerm) {
+                val cells = runCatching { netMonster.getCells() }.getOrDefault(emptyList())
+                val primary = cells.firstOrNull()
+                netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_cells), "${cells.size} (${primary?.javaClass?.simpleName ?: "--"})"))
+                primary?.let { c ->
+                    netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_primary_band), c.band?.name ?: "--"))
+                    netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_primary_rsrp), "${c.signal?.dbm ?: "--"} dBm"))
+                }
             }
+            val ips = readInterfaceIps()
+            val geo = NetworkGeoRepository.getCachedOrTriggerRefresh(force = forceGeoRefresh)
+            netRows.add(HwRow("Public IPv4", geo.publicIpv4 ?: "--"))
+            netRows.add(HwRow("Public IPv6", geo.effectiveIpv6() ?: "--"))
+            netRows.add(HwRow("ISP / ASN", geo.formatIspAsn() ?: "--"))
+            netRows.add(HwRow("GeoIP", geo.formatLocation() ?: "--"))
+            netRows.add(HwRow("WAN IPv4 (rmnet0)", ips["rmnet0"] ?: geo.localIpv4 ?: "--"))
+            netRows.add(HwRow("WAN IPv6 (rmnet0)", geo.localIpv6 ?: "--"))
+            netRows.add(HwRow("IMS IP (rmnet1)", ips["rmnet1"] ?: "--"))
+            netRows.add(HwRow("Hotspot IP (swlan0)", ips["swlan0"] ?: "--"))
+            netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_ttl_status), readTtlLabelCached()))
+            map[HardwareTab.NETWORK_MODEM] = listOf(HwCard(appCtx.getString(R.string.hw_card_net_modem), netRows))
         }
-        val ips = readInterfaceIps()
-        netRows.add(HwRow("WAN IP (rmnet0)", ips["rmnet0"] ?: "--"))
-        netRows.add(HwRow("IMS IP (rmnet1)", ips["rmnet1"] ?: "--"))
-        netRows.add(HwRow("Hotspot IP (swlan0)", ips["swlan0"] ?: "--"))
 
-        val ttlState = TtlStatusReader.read().shortLabel
-        netRows.add(HwRow(appCtx.getString(R.string.hw_lbl_ttl_status), ttlState))
-
-        val battLiveRows = listOf(
-            HwRow(appCtx.getString(R.string.hw_lbl_level_status), "$level% · $status ($chgType)"),
-            HwRow(appCtx.getString(R.string.hw_lbl_voltage), voltV?.let { String.format(Locale.US, "%.3f V", it) } ?: "--"),
-            HwRow(appCtx.getString(R.string.hw_lbl_current), currMa?.let { String.format(Locale.US, "%.0f mA", it) } ?: "--"),
-            HwRow(appCtx.getString(R.string.hw_lbl_power), HardwareParsers.formatPowerWatts(voltV, currMa)),
-            HwRow(appCtx.getString(R.string.hw_lbl_batt_temp), battTempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "--"),
-            HwRow(appCtx.getString(R.string.hw_lbl_chg_temp), chgTempC?.let { String.format(Locale.US, "%.1f °C", it) } ?: "--")
-        )
-
-        val liveOverviewCard = HwCard(
-            appCtx.getString(R.string.hw_card_live_summary),
-            listOf(
-                HwRow(appCtx.getString(R.string.hw_lbl_uptime), uptime),
-                HwRow(appCtx.getString(R.string.hw_lbl_load_avg), loadavg),
-                HwRow(appCtx.getString(R.string.hw_lbl_cpu_load), cpuLoadStr),
-                HwRow(appCtx.getString(R.string.hw_lbl_ram_free_total), "${HardwareParsers.formatBytes(memAvail)} / ${HardwareParsers.formatBytes(memTotal)}"),
-                HwRow(appCtx.getString(R.string.hw_lbl_battery), "$level% · ${battTempC?.let { String.format(Locale.US, "%.1f°C", it) } ?: "--"} · $status"),
-                HwRow(appCtx.getString(R.string.hw_lbl_ttl), ttlState)
-            )
-        )
-
-        val socLiveCard = HwCard(
-            appCtx.getString(R.string.hw_card_live_clocks),
-            listOf(
-                HwRow(appCtx.getString(R.string.hw_lbl_cpu_total_load), cpuLoadStr),
-                HwRow("A55 Cluster (policy0)", c0Freq),
-                HwRow("A76 Cluster (policy6)", c6Freq),
-                HwRow(appCtx.getString(R.string.hw_lbl_gpu_freq_load), "$gpuFreq · $gpuLoad"),
-                HwRow(appCtx.getString(R.string.hw_lbl_backlight), "$backlight / 306")
-            )
-        )
-
-        val ramLiveCard = HwCard(
-            appCtx.getString(R.string.hw_card_ram_zram),
-            listOf(
-                HwRow(appCtx.getString(R.string.hw_lbl_ram_avail), "${HardwareParsers.formatBytes(memAvail)} / ${HardwareParsers.formatBytes(memTotal)}"),
-                HwRow(appCtx.getString(R.string.hw_lbl_zram_used), "${HardwareParsers.formatBytes(zramOrig)} (cmp ${HardwareParsers.formatBytes(zramComp)}) / ${HardwareParsers.formatBytes(zramSize)}"),
-                HwRow(appCtx.getString(R.string.hw_lbl_zram_algo), zramAlgo),
-                HwRow("PSI CPU", psiCpu),
-                HwRow("PSI Memory", psiMem),
-                HwRow("PSI I/O", psiIo),
-                HwRow(appCtx.getString(R.string.hw_lbl_data_free), "${HardwareParsers.formatBytes(dataAvail)} / ${HardwareParsers.formatBytes(dataTotal)}")
-            )
-        )
+        if (onlyTab == null || onlyTab == HardwareTab.SYSTEM_IC) {
+            map[HardwareTab.SYSTEM_IC] = listOf(HwCard(appCtx.getString(R.string.hw_card_dt_ic), cachedStaticIc))
+        }
 
         HardwareSnapshot(
-            cardsByTab = mapOf(
-                HardwareTab.OVERVIEW to listOf(liveOverviewCard, HwCard(appCtx.getString(R.string.hw_card_device_fw), cachedStaticOverview)),
-                HardwareTab.SOC_GPU to listOf(socLiveCard, HwCard(appCtx.getString(R.string.hw_card_hw_topology), cachedStaticSoc)),
-                HardwareTab.BATTERY_THERMAL to listOf(
-                    HwCard(appCtx.getString(R.string.hw_card_batt_live), battLiveRows),
-                    HwCard(appCtx.getString(R.string.hw_card_thermal), thermalRows),
-                    HwCard(appCtx.getString(R.string.hw_card_batt_design), cachedStaticBattery)
-                ),
-                HardwareTab.RAM_EMMC to listOf(ramLiveCard, HwCard(appCtx.getString(R.string.hw_card_emmc), cachedStaticEmmc)),
-                HardwareTab.NETWORK_MODEM to listOf(HwCard(appCtx.getString(R.string.hw_card_net_modem), netRows)),
-                HardwareTab.SYSTEM_IC to listOf(HwCard(appCtx.getString(R.string.hw_card_dt_ic), cachedStaticIc))
-            ),
+            cardsByTab = map,
             hasCellPermissions = hasPerm,
             updatedAtMs = System.currentTimeMillis()
         )
@@ -342,5 +387,9 @@ class HardwareRepository(context: Context) {
             }
         }
         return map
+    }
+
+    companion object {
+        private const val TTL_CACHE_MS = 5_000L
     }
 }

@@ -63,6 +63,9 @@
     <string name="label_speed">Tốc độ ↓ / ↑</string>
     <string name="label_mobile_ip">IP Di động</string>
     <string name="label_hotspot_ip">IP Hotspot</string>
+    <string name="label_pub_ipv4">IPv4 công cộng</string>
+    <string name="label_pub_ipv6">IPv6</string>
+    <string name="label_geoip">GeoIP / ISP</string>
     <string name="label_vendor_db">Hãng thiết bị (DB)</string>
     <string name="label_tower_map">Bản đồ trạm</string>
     <string name="vendor_not_in_db">Chưa có · Chạm để gắn</string>

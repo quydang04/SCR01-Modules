@@ -31,6 +31,7 @@ object TtlCoordinator {
 
     fun loadInitialConfig(context: Context): TtlConfig {
         val cfg = TtlPreferences(context).loadConfig()
+        com.scr01.nettool.receiver.BootCompletedReceiver.syncComponentEnabled(context)
         _state.value = _state.value.copy(config = cfg)
         return cfg
     }

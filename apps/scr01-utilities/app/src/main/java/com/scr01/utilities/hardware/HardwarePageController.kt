@@ -43,7 +43,8 @@ class HardwarePageController(
             view.setOnClickListener {
                 selectedTab = tab
                 styleChips(chips)
-                lastSnapshot?.let { render(it) }
+                lastSnapshot?.let { if (it.cardsByTab.containsKey(tab)) render(it) }
+                scope.launch { refresh(forceStatic = false) }
             }
         }
         binding.btnHwGrantPerm.setOnClickListener {
@@ -56,9 +57,11 @@ class HardwarePageController(
         }
     }
 
+    fun isStaticTabActive(): Boolean = selectedTab == HardwareTab.SYSTEM_IC
+
     suspend fun refresh(forceStatic: Boolean) {
         if (forceStatic) repo.invalidateStaticCache()
-        val snap = repo.readSnapshot()
+        val snap = repo.readSnapshot(onlyTab = selectedTab, forceGeoRefresh = forceStatic)
         lastSnapshot = snap
         render(snap)
     }

@@ -1,15 +1,15 @@
 package com.scr01.utilities.tweaks
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Typeface
-import android.telephony.TelephonyManager
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
+import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -18,7 +18,8 @@ import androidx.lifecycle.LifecycleCoroutineScope
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.scr01.utilities.R
 import com.scr01.utilities.databinding.PageTweaksBinding
-import com.scr01.utilities.hardware.HardwareParsers
+import com.scr01.utilities.net.NetworkGeoRepository
+import com.scr01.utilities.net.NetworkIpGeoInfo
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.StructuredCommands
 import com.scr01.utilities.service.GuardForegroundService
@@ -32,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.util.Locale
 
 class TweaksPageController(
     private val context: Context,
@@ -44,15 +44,12 @@ class TweaksPageController(
     private var updatingUi = false
     private var selectedFilter = TweaksFilter.ALL
     private val criticalModules = setOf("meta-overlayfs", "scr01_scroot_menu")
-    private val dataEngine = DataUsageEngine(context)
     private val chargeEngine = ChargingThermalEngine(context)
-    private val clientRegistry = ClientRegistryStore(context)
     private val usbCtrl = UsbTetheringController(context)
-    private val tgPrefs = TelegramSecurePrefs(context)
+    private val tgPrefs = TelegramSecurePrefs.getInstance(context)
     private val tgAudit = TelegramAuditLogger(context)
 
     init {
-        // Quick Category Filter Chips
         val filterChips = mapOf(
             TweaksFilter.ALL to binding.chipTwAll,
             TweaksFilter.NET to binding.chipTwNet,
@@ -67,38 +64,50 @@ class TweaksPageController(
             }
         }
 
-        // TTL IPC
-        binding.btnTtlOff.setOnClickListener { sendTtlCommand(false, 64) }
-        binding.btnTtl64.setOnClickListener { sendTtlCommand(true, 64) }
-        binding.btnTtl65.setOnClickListener { sendTtlCommand(true, 65) }
-        binding.btnTtl128.setOnClickListener { sendTtlCommand(true, 128) }
+        // Open SCR01 NetTool
         binding.btnOpenNettool.setOnClickListener {
             context.packageManager.getLaunchIntentForPackage(NETTOOL_PKG)?.let { context.startActivity(it) }
                 ?: Toast.makeText(context, R.string.tw_ttl_nettool_missing, Toast.LENGTH_SHORT).show()
         }
-        binding.btnSafeReconnect.setOnClickListener {
-            AlertDialog.Builder(context)
-                .setTitle(R.string.tw_reconnect_confirm_title)
-                .setMessage(R.string.tw_reconnect_confirm_body)
-                .setPositiveButton(R.string.action_ok) { _, _ ->
-                    scope.launch {
-                        SoftApController.safeReconnect(10)
-                        Toast.makeText(context, R.string.tw_reconnect_toast, Toast.LENGTH_SHORT).show()
-                    }
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-        }
 
-        // Data Usage
-        binding.btnDataConfig.setOnClickListener { showDataLimitDialog() }
-
-        // SoftAP & Firewall
-        binding.btnSoftapConfig.setOnClickListener { showSoftApDialog() }
-        binding.btnUnblockAll.setOnClickListener {
+        // Local DoH AdBlock
+        binding.switchAdblock.setOnCheckedChangeListener { _, checked ->
+            if (updatingUi) return@setOnCheckedChangeListener
+            val cfg = DohAdblockController.loadConfig(context).copy(enabled = checked)
+            DohAdblockController.saveConfig(context, cfg)
+            GuardForegroundService.reloadState(context)
+            Toast.makeText(
+                context,
+                if (checked) context.getString(R.string.tw_adblock_on_doh, cfg.shortLabel())
+                else context.getString(R.string.tw_adblock_off),
+                Toast.LENGTH_SHORT
+            ).show()
             scope.launch {
-                HotspotFirewallEngine.flushAll()
-                Toast.makeText(context, R.string.tw_unblock_all_done, Toast.LENGTH_SHORT).show()
+                delay(400)
+                refresh()
+            }
+        }
+        binding.switchAdblockDot.setOnCheckedChangeListener { _, checked ->
+            if (updatingUi) return@setOnCheckedChangeListener
+            val cfg = DohAdblockController.loadConfig(context).copy(blockDot853 = checked)
+            DohAdblockController.saveConfig(context, cfg)
+            if (cfg.enabled) {
+                GuardForegroundService.reloadState(context)
+            }
+            scope.launch {
+                delay(300)
+                refresh()
+            }
+        }
+        binding.btnAdblockConfig.setOnClickListener { showDohConfigDialog() }
+
+        // Auto USB Tethering
+        binding.switchAutoUsb.setOnCheckedChangeListener { _, checked ->
+            if (updatingUi) return@setOnCheckedChangeListener
+            usbCtrl.setAutoRndisEnabled(checked)
+            scope.launch {
+                val res = usbCtrl.setRndis(checked)
+                res.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                 refresh()
             }
         }
@@ -131,7 +140,7 @@ class TweaksPageController(
             }
         }
 
-        // Telegram Bot
+        // Telegram Bot (0 ms instant UI feedback)
         binding.switchTgEnabled.setOnCheckedChangeListener { _, checked ->
             if (updatingUi) return@setOnCheckedChangeListener
             if (checked && !tgPrefs.isConfigured()) {
@@ -147,8 +156,7 @@ class TweaksPageController(
             } else {
                 TelegramBotService.stop(context)
             }
-            GuardForegroundService.syncRunning(context)
-            scope.launch { refresh() }
+            renderTelegramCard()
         }
         binding.btnTgConfig.setOnClickListener { showTelegramConfigDialog() }
         binding.btnTgMode.setOnClickListener {
@@ -158,8 +166,8 @@ class TweaksPageController(
                 TelegramSecurePrefs.MODE_PUSH_ONLY
             }
             tgPrefs.setMode(next)
+            renderTelegramCard()
             if (tgPrefs.isEnabled()) TelegramBotService.start(context)
-            scope.launch { refresh() }
         }
         binding.btnTgLog.setOnClickListener {
             val raw = tgAudit.readTail(40)
@@ -169,33 +177,12 @@ class TweaksPageController(
             AlertDialog.Builder(context)
                 .setTitle(R.string.tw_btn_tg_log)
                 .setMessage(display)
+                .setNeutralButton(R.string.tw_tg_log_clear) { _, _ ->
+                    tgAudit.clear()
+                    Toast.makeText(context, R.string.tw_tg_log_cleared, Toast.LENGTH_SHORT).show()
+                }
                 .setPositiveButton(R.string.action_close, null)
                 .show()
-        }
-
-        // Auto USB & AdBlock
-        binding.switchAutoUsb.setOnCheckedChangeListener { _, checked ->
-            if (updatingUi) return@setOnCheckedChangeListener
-            usbCtrl.setAutoRndisEnabled(checked)
-            scope.launch {
-                val res = usbCtrl.setRndis(checked)
-                res.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
-                refresh()
-            }
-        }
-        binding.switchAdblock.setOnCheckedChangeListener { _, checked ->
-            if (updatingUi) return@setOnCheckedChangeListener
-            scope.launch {
-                val msg = if (checked) {
-                    AdblockModuleController.updateAndEnable(true)
-                        .fold({ context.getString(R.string.tw_adblock_on, it) }, { context.getString(R.string.files_error, it.message ?: "") })
-                } else {
-                    AdblockModuleController.disable()
-                        .fold({ context.getString(R.string.tw_adblock_off) }, { context.getString(R.string.files_error, it.message ?: "") })
-                }
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                refresh()
-            }
         }
 
         // Screen & Power
@@ -232,6 +219,97 @@ class TweaksPageController(
         binding.groupTwSys.visibility = if (selectedFilter == TweaksFilter.ALL || selectedFilter == TweaksFilter.SYS) View.VISIBLE else View.GONE
     }
 
+    private fun showDohConfigDialog() {
+        scope.launch {
+            val cfg = DohAdblockController.loadConfig(context)
+            val privateDns = DohAdblockController.readSystemPrivateDns(context)
+            val detectedNextDnsId = DohConfig.extractNextDnsIdFromPrivateDns(privateDns).orEmpty()
+
+            val banner = context.getString(R.string.dialog_current_doh, cfg.shortLabel(), cfg.resolveUrl())
+            val form = OneUiInputBuilder.createForm(context, banner)
+            val dp = context.resources.displayMetrics.density
+
+            val rg = RadioGroup(context).apply {
+                orientation = RadioGroup.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * dp).toInt() }
+            }
+            val radioIds = mutableMapOf<DohPreset, Int>()
+            DohPreset.entries.forEach { preset ->
+                val rb = RadioButton(context).apply {
+                    id = View.generateViewId()
+                    text = preset.displayName
+                    setTextColor(ContextCompat.getColor(context, R.color.oneui_text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                    isChecked = preset == cfg.preset
+                }
+                radioIds[preset] = rb.id
+                rg.addView(rb)
+            }
+            form.addView(rg)
+
+            val etNextDns = OneUiInputBuilder.addField(
+                form = form,
+                label = context.getString(R.string.tw_doh_hint_nextdns),
+                hint = detectedNextDnsId.ifEmpty { "54ffe5" },
+                initialValue = cfg.nextDnsId.ifEmpty { detectedNextDnsId },
+                inputType = InputType.TYPE_CLASS_TEXT
+            )
+            val etCustom = OneUiInputBuilder.addField(
+                form = form,
+                label = context.getString(R.string.tw_doh_hint_custom),
+                hint = "https://dns.example.com/dns-query",
+                initialValue = cfg.customUrl,
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            )
+
+            fun updateFieldVisibility(selected: DohPreset) {
+                etNextDns.visibility = if (selected == DohPreset.NEXTDNS) View.VISIBLE else View.GONE
+                etCustom.visibility = if (selected == DohPreset.CUSTOM) View.VISIBLE else View.GONE
+                // Toggle label views right above each field
+                val nextIdx = form.indexOfChild(etNextDns)
+                if (nextIdx > 0) form.getChildAt(nextIdx - 1).visibility = etNextDns.visibility
+                val customIdx = form.indexOfChild(etCustom)
+                if (customIdx > 0) form.getChildAt(customIdx - 1).visibility = etCustom.visibility
+            }
+            updateFieldVisibility(cfg.preset)
+            rg.setOnCheckedChangeListener { _, checkedId ->
+                val chosen = radioIds.entries.firstOrNull { it.value == checkedId }?.key ?: DohPreset.ADGUARD
+                updateFieldVisibility(chosen)
+            }
+
+            AlertDialog.Builder(context)
+                .setTitle(R.string.tw_doh_dialog_title)
+                .setView(form)
+                .setPositiveButton(R.string.action_save) { _, _ ->
+                    val chosen = radioIds.entries.firstOrNull { it.value == rg.checkedRadioButtonId }?.key ?: DohPreset.ADGUARD
+                    val nextId = etNextDns.text?.toString()?.trim().orEmpty()
+                    val customUrl = etCustom.text?.toString()?.trim().orEmpty()
+
+                    if (chosen == DohPreset.NEXTDNS && !DohConfig.NEXTDNS_ID_REGEX.matches(nextId)) {
+                        Toast.makeText(context, R.string.tw_doh_invalid_nextdns, Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                    if (chosen == DohPreset.CUSTOM && !DohConfig.isValidDohUrl(customUrl)) {
+                        Toast.makeText(context, R.string.tw_doh_invalid_url, Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+
+                    val updated = cfg.copy(preset = chosen, nextDnsId = nextId, customUrl = customUrl)
+                    DohAdblockController.saveConfig(context, updated)
+                    if (updated.enabled) {
+                        GuardForegroundService.reloadState(context)
+                    }
+                    Toast.makeText(context, context.getString(R.string.tw_doh_saved, updated.shortLabel()), Toast.LENGTH_SHORT).show()
+                    scope.launch { refresh() }
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        }
+    }
+
     private fun showChargeThresholdsDialog() {
         val cfg = chargeEngine.loadConfig()
         val banner = context.getString(R.string.dialog_current_charge, cfg.stopPct, cfg.resumePct)
@@ -263,75 +341,6 @@ class TweaksPageController(
             .show()
     }
 
-    private fun showDataLimitDialog() {
-        val cfg = dataEngine.loadConfig()
-        val gbStr = String.format(Locale.US, "%.0f", cfg.limitGb)
-        val banner = context.getString(R.string.dialog_current_data, gbStr, cfg.resetDay)
-        val form = OneUiInputBuilder.createForm(context, banner)
-        val etGb = OneUiInputBuilder.addField(
-            form = form,
-            label = context.getString(R.string.tw_data_hint_gb),
-            hint = "150",
-            initialValue = gbStr,
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        )
-        val etDay = OneUiInputBuilder.addField(
-            form = form,
-            label = context.getString(R.string.tw_data_hint_day),
-            hint = "1",
-            initialValue = cfg.resetDay.toString(),
-            inputType = InputType.TYPE_CLASS_NUMBER
-        )
-        AlertDialog.Builder(context)
-            .setTitle(R.string.tw_data_dialog_title)
-            .setView(form)
-            .setPositiveButton(R.string.action_save) { _, _ ->
-                val gb = etGb.text?.toString()?.toDoubleOrNull() ?: return@setPositiveButton
-                val day = etDay.text?.toString()?.toIntOrNull()?.coerceIn(1, 28) ?: return@setPositiveButton
-                dataEngine.saveConfig(cfg.copy(limitGb = gb, resetDay = day))
-                scope.launch {
-                    dataEngine.syncLimitToMhsHome(gb)
-                    refresh()
-                }
-            }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
-    }
-
-    private fun showSoftApDialog() {
-        scope.launch {
-            val st = SoftApController.readState()
-            val curPass = withContext(Dispatchers.IO) { SoftApController.readCurrentPassphrase(context) }
-            val curSsid = st.ssid.takeIf { it != "--" }.orEmpty()
-            val banner = context.getString(R.string.dialog_current_softap, st.ssid, st.bandLabel)
-            val form = OneUiInputBuilder.createForm(context, banner)
-            val etSsid = OneUiInputBuilder.addField(
-                form = form,
-                label = context.getString(R.string.tw_softap_hint_ssid),
-                hint = "Galaxy_5GMW",
-                initialValue = curSsid,
-                inputType = InputType.TYPE_CLASS_TEXT
-            )
-            val etPass = OneUiInputBuilder.addField(
-                form = form,
-                label = context.getString(R.string.tw_softap_hint_pass),
-                hint = "••••••••",
-                initialValue = curPass,
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            )
-            AlertDialog.Builder(context)
-                .setTitle(R.string.tw_softap_dialog_title)
-                .setView(form)
-                .setPositiveButton(R.string.action_save) { _, _ ->
-                    val res = SoftApController.updateSsidAndPassword(context, etSsid.text.toString(), etPass.text.toString())
-                    Toast.makeText(context, res.fold({ it }, { it.message ?: "Failed" }), Toast.LENGTH_LONG).show()
-                    scope.launch { refresh() }
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-        }
-    }
-
     private fun showTelegramConfigDialog() {
         val curToken = tgPrefs.getBotToken()
         val curChat = tgPrefs.getAllowedChatId()
@@ -353,43 +362,49 @@ class TweaksPageController(
             initialValue = curChat,
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
         )
+
+        val dp = context.resources.displayMetrics.density
+        val alertsHeader = TextView(context).apply {
+            text = context.getString(R.string.tw_tg_alerts_header)
+            setTextColor(ContextCompat.getColor(context, R.color.oneui_text_secondary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, (6 * dp).toInt(), 0, (4 * dp).toInt())
+        }
+        val cbSms = CheckBox(context).apply {
+            text = context.getString(R.string.tw_tg_alert_sms)
+            setTextColor(ContextCompat.getColor(context, R.color.oneui_text_primary))
+            isChecked = tgPrefs.isAlertEnabled(TelegramSecurePrefs.ALERT_SMS, true)
+        }
+        val cbBatt = CheckBox(context).apply {
+            text = context.getString(R.string.tw_tg_alert_battery)
+            setTextColor(ContextCompat.getColor(context, R.color.oneui_text_primary))
+            isChecked = tgPrefs.isAlertEnabled(TelegramSecurePrefs.ALERT_BATTERY, true)
+        }
+        val cbBoot = CheckBox(context).apply {
+            text = context.getString(R.string.tw_tg_alert_boot)
+            setTextColor(ContextCompat.getColor(context, R.color.oneui_text_primary))
+            isChecked = tgPrefs.isAlertEnabled(TelegramSecurePrefs.ALERT_BOOT, true)
+        }
+        form.addView(alertsHeader)
+        form.addView(cbSms)
+        form.addView(cbBatt)
+        form.addView(cbBoot)
+
         AlertDialog.Builder(context)
             .setTitle(R.string.tw_tg_dialog_title)
             .setView(form)
             .setPositiveButton(R.string.action_save) { _, _ ->
                 tgPrefs.setBotToken(etToken.text?.toString().orEmpty())
                 tgPrefs.setAllowedChatId(etChat.text?.toString().orEmpty())
+                tgPrefs.setAlertEnabled(TelegramSecurePrefs.ALERT_SMS, cbSms.isChecked)
+                tgPrefs.setAlertEnabled(TelegramSecurePrefs.ALERT_BATTERY, cbBatt.isChecked)
+                tgPrefs.setAlertEnabled(TelegramSecurePrefs.ALERT_BOOT, cbBoot.isChecked)
                 Toast.makeText(context, R.string.tw_tg_saved, Toast.LENGTH_SHORT).show()
                 scope.launch { refresh() }
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
-    }
-
-    private fun sendTtlCommand(enabled: Boolean, ttl: Int) {
-        val installed = runCatching { context.packageManager.getPackageInfo(NETTOOL_PKG, 0) }.isSuccess
-        if (!installed) {
-            Toast.makeText(context, R.string.tw_ttl_nettool_missing, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val intent = Intent(ACTION_SET_TTL).apply {
-            setPackage(NETTOOL_PKG)
-            putExtra("enabled", enabled)
-            putExtra("ttl_value", ttl)
-            putExtra("silent", true)
-        }
-        context.sendBroadcast(intent)
-        Toast.makeText(
-            context,
-            context.getString(R.string.tw_ttl_ipc_sent, if (enabled) "$ttl" else context.getString(R.string.tw_ttl_off)),
-            Toast.LENGTH_SHORT
-        ).show()
-        scope.launch {
-            delay(1_500L)
-            refresh()
-            delay(2_000L)
-            refresh()
-        }
     }
 
     private fun confirmPower(actionKey: String, titleRes: Int) {
@@ -398,72 +413,54 @@ class TweaksPageController(
             .setTitle(label)
             .setMessage(context.getString(R.string.tw_confirm_power, label))
             .setPositiveButton(R.string.action_ok) { _, _ ->
-                scope.launch { withContext(Dispatchers.IO) { RootBridge.exec(StructuredCommands.CMD_POWER_ACTION, arrayOf(actionKey), 6000) } }
+                scope.launch {
+                    if (actionKey == "reboot" || actionKey == "shutdown") {
+                        TelegramBotService.notifyPowerActionSync(context, isReboot = (actionKey == "reboot"))
+                    }
+                    withContext(Dispatchers.IO) { RootBridge.exec(StructuredCommands.CMD_POWER_ACTION, arrayOf(actionKey), 6000) }
+                }
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
-    suspend fun refresh() {
+    suspend fun refresh(forceGeo: Boolean = false) {
+        val geoCached = withContext(Dispatchers.IO) {
+            NetworkGeoRepository.getCachedOrTriggerRefresh(force = forceGeo) { updated ->
+                scope.launch(Dispatchers.Main) { renderGeoCard(updated) }
+            }
+        }
+        renderGeoCard(geoCached)
         val s = withContext(Dispatchers.IO) { loadSnapshot() }
         render(s)
     }
 
+    private fun renderGeoCard(geo: NetworkIpGeoInfo) {
+        val v4 = geo.publicIpv4 ?: geo.localIpv4 ?: "--"
+        val v6 = geo.effectiveIpv6() ?: "--"
+        binding.tvTwNetIps.text = "IPv4: $v4\nIPv6: $v6"
+        binding.tvTwNetGeo.text = "GeoIP: ${geo.formatGeoCompact() ?: "--"}"
+    }
+
     private suspend fun loadSnapshot(): TweaksSnapshot {
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-        val op = runCatching { tm.networkOperatorName }.getOrDefault("").ifBlank { "--" }
-        val plmn = runCatching { tm.networkOperator }.getOrDefault("").ifBlank { "--" }
         val ips = readIps()
-        val ttlStatus = TtlStatusReader.read()
-        val dSnap = dataEngine.readSnapshot()
-        val apState = SoftApController.readState()
-        val blocked = HotspotFirewallEngine.listBlockedMacs()
-        clientRegistry.reload()
-        val staRaw = RootBridge.exec(StructuredCommands.CMD_HOSTAPD_ALL_STA, timeoutMs = 4000)?.stdout.orEmpty()
-        val neighRaw = RootBridge.exec(StructuredCommands.CMD_IP_NEIGH_SWLAN0, timeoutMs = 3000)?.stdout.orEmpty()
-        val macToIp = mutableMapOf<String, String>()
-        neighRaw.lineSequence().forEach { line ->
-            val parts = line.trim().split(Regex("\\s+"))
-            val ip = parts.getOrNull(0) ?: return@forEach
-            val llIdx = parts.indexOf("lladdr")
-            if (llIdx >= 0 && llIdx + 1 < parts.size) {
-                val mac = parts[llIdx + 1].lowercase(Locale.US)
-                if (!ip.startsWith("fe80")) macToIp[mac] = ip
-            }
-        }
-        val clients = HardwareParsers.parseHostapdAllSta(staRaw).map { m ->
-            val mac = m["mac"].orEmpty()
-            HotspotClient(
-                mac = mac,
-                alias = clientRegistry.displayName(mac),
-                trusted = clientRegistry.isTrusted(mac),
-                blocked = mac in blocked,
-                ip = macToIp[mac] ?: "--",
-                rssi = m["signal"] ?: "--"
-            )
-        }
+        val dohCfg = DohAdblockController.loadConfig(context)
+        val dohStats = DohAdblockController.getStats()
+        val privateDns = DohAdblockController.readSystemPrivateDns(context)
         val cSnap = chargeEngine.readSnapshot()
         val cCfg = chargeEngine.loadConfig()
         val usbState = usbCtrl.currentUsbState().ifBlank { "--" }
-        val adblockOn = AdblockModuleController.isEnabled()
-        val adblockNote = AdblockModuleController.privateDnsNote(context)
         val adbPort = RootBridge.exec(StructuredCommands.CMD_GETPROP, arrayOf("service.adb.tcp.port"), 3000)?.stdout?.trim().orEmpty()
         val adbOn = adbPort == "5555"
         val wifiIp = ips["wlan0"] ?: ips["swlan0"]
 
         return TweaksSnapshot(
-            netSummary = "$op ($plmn) · rmnet0 ${ips["rmnet0"] ?: "--"}",
-            ttlDesc = ttlStatus.detailLabel,
-            ttlActive = ttlStatus.active,
-            sysctlTtl = ttlStatus.sysctl.toIntOrNull(),
-            dataSnap = dSnap,
-            hotspotSummary = "SSID: ${apState.ssid} · ${apState.bandLabel} · swlan0 ${ips["swlan0"] ?: "--"}",
-            clients = clients,
+            dohCfg = dohCfg,
+            dohStats = dohStats,
+            privateDns = privateDns,
             chargeSnap = cSnap,
             chargeCfg = cCfg,
             usbState = usbState,
-            adblockOn = adblockOn,
-            adblockNote = adblockNote,
             adbWifiOn = adbOn,
             adbWifiAddr = if (adbOn) "${wifiIp ?: "0.0.0.0"}:5555" else null,
             modules = loadKsuModules()
@@ -473,34 +470,42 @@ class TweaksPageController(
     private fun render(s: TweaksSnapshot) {
         updatingUi = true
         try {
-            binding.tvTwNetSummary.text = s.netSummary
-            binding.tvTwTtlStatus.text = "TTL: ${s.ttlDesc}"
-            binding.tvTwTtlBadge.text = if (s.ttlActive) "ON · ${s.sysctlTtl ?: "--"}" else context.getString(R.string.tw_ttl_off).uppercase(Locale.US)
-            binding.tvTwTtlBadge.setBackgroundResource(if (s.ttlActive) R.drawable.bg_badge_ok else R.drawable.bg_oneui_chip)
-            binding.tvTwTtlBadge.setTextColor(
-                ContextCompat.getColor(context, if (s.ttlActive) R.color.signal_excellent else R.color.oneui_text_secondary)
-            )
-            styleTtlChip(binding.btnTtlOff, !s.ttlActive)
-            styleTtlChip(binding.btnTtl64, s.ttlActive && s.sysctlTtl == 64)
-            styleTtlChip(binding.btnTtl65, s.ttlActive && s.sysctlTtl == 65)
-            styleTtlChip(binding.btnTtl128, s.ttlActive && s.sysctlTtl == 128)
+            // DoH AdBlock
+            binding.switchAdblock.isChecked = s.dohCfg.enabled
+            binding.switchAdblockDot.isChecked = s.dohCfg.blockDot853
+            val pdnsPart = if (!s.privateDns.isNullOrBlank()) {
+                context.getString(R.string.tw_adblock_pdns_kept, s.privateDns)
+            } else {
+                context.getString(R.string.tw_adblock_pdns_none)
+            }
+            binding.tvAdblockNote.text = if (s.dohCfg.enabled) {
+                context.getString(
+                    R.string.tw_adblock_running_fmt,
+                    s.dohCfg.shortLabel(),
+                    s.dohStats.totalQueries,
+                    s.dohStats.blockedCount,
+                    s.dohStats.cacheHits,
+                    pdnsPart
+                )
+            } else {
+                context.getString(R.string.tw_adblock_idle_fmt, s.dohCfg.shortLabel(), pdnsPart)
+            }
+            if (s.dohCfg.enabled && !s.dohStats.lastError.isNullOrBlank()) {
+                binding.tvAdblockWarn.visibility = View.VISIBLE
+                binding.tvAdblockWarn.text = context.getString(
+                    R.string.tw_adblock_fallback_warn,
+                    s.dohStats.lastError,
+                    s.dohStats.fallbackCount
+                )
+            } else {
+                binding.tvAdblockWarn.visibility = View.GONE
+            }
 
-            binding.tvDataCycle.text = context.getString(
-                R.string.tw_data_cycle_fmt,
-                s.dataSnap.cycleKey,
-                HardwareParsers.formatBytes(s.dataSnap.cycleBytes),
-                HardwareParsers.formatBytes(s.dataSnap.limitBytes),
-                String.format(Locale.US, "%.1f%%", s.dataSnap.usagePct)
-            )
-            binding.pbDataUsage.progress = s.dataSnap.usagePct.toInt().coerceIn(0, 100)
-            binding.tvDataTodayVal.text = HardwareParsers.formatBytes(s.dataSnap.todayBytes)
-            binding.tvDataSpeedVal.text = "↓${HardwareParsers.formatBytes(s.dataSnap.rxBytesPerSec)}/s  ↑${HardwareParsers.formatBytes(s.dataSnap.txBytesPerSec)}/s"
+            // USB Tethering
+            binding.switchAutoUsb.isChecked = usbCtrl.isAutoRndisEnabled()
+            binding.tvUsbState.text = context.getString(R.string.tw_usb_sub, s.usbState)
 
-            binding.tvHotspotInfo.text = s.hotspotSummary
-            binding.tvClientsHeader.text = context.getString(R.string.tw_clients_header, s.clients.size)
-            binding.tvClientsEmpty.visibility = if (s.clients.isEmpty()) View.VISIBLE else View.GONE
-            renderClients(s.clients)
-
+            // Charging & Thermal
             binding.tvChargeStatus.text = "Pin ${s.chargeSnap.soc ?: "--"}% · ${s.chargeSnap.status}"
             binding.tvChargeTemps.text = "Batt ${s.chargeSnap.battTempC ?: "--"}°C · IC ${s.chargeSnap.chgTempC ?: "--"}°C"
             binding.tvChargeBadge.text = context.getString(
@@ -515,18 +520,10 @@ class TweaksPageController(
             binding.switchChargeCutoff.isChecked = s.chargeCfg.cutoffEnabled
             binding.switchThermalGuard.isChecked = s.chargeCfg.thermalGuardEnabled
 
-            val modeLabel = context.getString(
-                if (tgPrefs.getMode() == TelegramSecurePrefs.MODE_TWO_WAY) R.string.tw_tg_mode_two_way else R.string.tw_tg_mode_push
-            )
-            binding.switchTgEnabled.isChecked = tgPrefs.isEnabled()
-            binding.tvTgStatus.text = if (tgPrefs.isEnabled()) context.getString(R.string.tw_tg_active, modeLabel) else context.getString(R.string.tw_tg_disabled)
-            binding.btnTgMode.text = modeLabel
+            // Telegram Bot
+            renderTelegramCard()
 
-            binding.switchAutoUsb.isChecked = usbCtrl.isAutoRndisEnabled()
-            binding.tvUsbState.text = context.getString(R.string.tw_usb_sub, s.usbState)
-            binding.switchAdblock.isChecked = s.adblockOn
-            binding.tvAdblockNote.text = s.adblockNote
-
+            // ADB Wi-Fi
             binding.switchAdbWifi.isChecked = s.adbWifiOn
             binding.tvAdbWifiAddr.text = s.adbWifiAddr ?: context.getString(R.string.tw_adb_wifi_off)
             binding.tvAdbWifiAddr.setTextColor(
@@ -538,91 +535,20 @@ class TweaksPageController(
         }
     }
 
-    private fun renderClients(clients: List<HotspotClient>) {
-        val c = binding.clientsContainer
-        c.removeAllViews()
-        val dp = context.resources.displayMetrics.density
-        val textPrimary = ContextCompat.getColor(context, R.color.oneui_text_primary)
-        val textSecondary = ContextCompat.getColor(context, R.color.oneui_text_secondary)
-        val divider = ContextCompat.getColor(context, R.color.oneui_divider)
-
-        clients.forEachIndexed { i, cl ->
-            val box = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
-                setOnClickListener { showClientActionsDialog(cl) }
-            }
-            val tags = buildString {
-                if (cl.trusted) append(" · ${context.getString(R.string.tw_client_trusted)}")
-                if (cl.blocked) append(" · ${context.getString(R.string.tw_client_blocked)}")
-            }
-            box.addView(TextView(context).apply {
-                text = "${cl.alias}$tags"
-                setTextColor(if (cl.blocked) ContextCompat.getColor(context, R.color.oneui_error_text) else textPrimary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            })
-            box.addView(TextView(context).apply {
-                text = "${cl.ip} · ${cl.mac} · RSSI ${cl.rssi} dBm"
-                setTextColor(textSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-                fontFeatureSettings = "tnum"
-            })
-            c.addView(box)
-            if (i < clients.lastIndex) {
-                c.addView(View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt().coerceAtLeast(1))
-                    setBackgroundColor(divider)
-                })
-            }
+    private fun renderTelegramCard() {
+        val prev = updatingUi
+        updatingUi = true
+        try {
+            val enabled = tgPrefs.isEnabled()
+            val modeLabel = context.getString(
+                if (tgPrefs.getMode() == TelegramSecurePrefs.MODE_TWO_WAY) R.string.tw_tg_mode_two_way else R.string.tw_tg_mode_push
+            )
+            binding.switchTgEnabled.isChecked = enabled
+            binding.tvTgStatus.text = if (enabled) context.getString(R.string.tw_tg_active, modeLabel) else context.getString(R.string.tw_tg_disabled)
+            binding.btnTgMode.text = modeLabel
+        } finally {
+            updatingUi = prev
         }
-    }
-
-    private fun showClientActionsDialog(cl: HotspotClient) {
-        val trustLabel = context.getString(if (cl.trusted) R.string.tw_client_untrust else R.string.tw_client_mark_trust)
-        val blockLabel = context.getString(if (cl.blocked) R.string.tw_client_unblock else R.string.tw_client_block)
-        val opts = arrayOf(context.getString(R.string.tw_client_rename), trustLabel, blockLabel)
-        AlertDialog.Builder(context)
-            .setTitle(cl.alias)
-            .setItems(opts) { _, which ->
-                when (which) {
-                    0 -> {
-                        val curName = if (cl.alias == cl.mac) context.getString(R.string.dialog_val_unset) else cl.alias
-                        val banner = context.getString(R.string.dialog_current_client, cl.mac, curName)
-                        val form = OneUiInputBuilder.createForm(context, banner)
-                        val et = OneUiInputBuilder.addField(
-                            form = form,
-                            label = context.getString(R.string.tw_client_rename_hint),
-                            hint = context.getString(R.string.tw_client_rename_hint),
-                            initialValue = if (cl.alias == cl.mac) "" else cl.alias
-                        )
-                        AlertDialog.Builder(context)
-                            .setTitle(R.string.tw_client_rename)
-                            .setView(form)
-                            .setPositiveButton(R.string.action_save) { _, _ ->
-                                clientRegistry.setAlias(cl.mac, et.text?.toString().orEmpty())
-                                scope.launch { refresh() }
-                            }
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show()
-                    }
-                    1 -> {
-                        clientRegistry.setTrusted(cl.mac, !cl.trusted)
-                        scope.launch { refresh() }
-                    }
-                    2 -> scope.launch {
-                        if (cl.blocked) HotspotFirewallEngine.unblockMac(cl.mac)
-                        else HotspotFirewallEngine.blockMac(cl.mac)
-                        refresh()
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun styleTtlChip(tv: TextView, active: Boolean) {
-        tv.setBackgroundResource(if (active) R.drawable.bg_oneui_chip_active else R.drawable.bg_oneui_chip)
-        tv.setTextColor(ContextCompat.getColor(context, if (active) R.color.oneui_accent else R.color.oneui_text_primary))
     }
 
     private fun loadKsuModules(): List<KsuModuleInfo> {
@@ -718,21 +644,14 @@ class TweaksPageController(
         return map
     }
 
-    private data class HotspotClient(val mac: String, val alias: String, val trusted: Boolean, val blocked: Boolean, val ip: String, val rssi: String)
     private data class KsuModuleInfo(val id: String, val name: String, val version: String, val path: String, val disabled: Boolean)
     private data class TweaksSnapshot(
-        val netSummary: String,
-        val ttlDesc: String,
-        val ttlActive: Boolean,
-        val sysctlTtl: Int?,
-        val dataSnap: DataUsageSnapshot,
-        val hotspotSummary: String,
-        val clients: List<HotspotClient>,
+        val dohCfg: DohConfig,
+        val dohStats: DohRuntimeStats,
+        val privateDns: String?,
         val chargeSnap: ChargingSnapshot,
         val chargeCfg: ChargingConfig,
         val usbState: String,
-        val adblockOn: Boolean,
-        val adblockNote: String,
         val adbWifiOn: Boolean,
         val adbWifiAddr: String?,
         val modules: List<KsuModuleInfo>
@@ -740,6 +659,5 @@ class TweaksPageController(
 
     companion object {
         const val NETTOOL_PKG = "com.scr01.nettool"
-        const val ACTION_SET_TTL = "com.scr01.nettool.ACTION_SET_TTL"
     }
 }

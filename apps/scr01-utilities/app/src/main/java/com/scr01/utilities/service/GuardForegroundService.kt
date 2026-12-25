@@ -5,21 +5,22 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.scr01.utilities.MainActivity
 import com.scr01.utilities.R
-import com.scr01.utilities.hardware.HardwareParsers
 import com.scr01.utilities.root.RootBridge
-import com.scr01.utilities.root.StructuredCommands
 import com.scr01.utilities.telegram.TelegramBotService
-import com.scr01.utilities.telegram.TelegramSecurePrefs
+import com.scr01.utilities.tweaks.ChargingDecision
 import com.scr01.utilities.tweaks.ChargingThermalEngine
-import com.scr01.utilities.tweaks.ClientRegistryStore
-import com.scr01.utilities.tweaks.DataUsageEngine
+import com.scr01.utilities.tweaks.DohAdblockController
+import com.scr01.utilities.tweaks.DohProxyServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,95 +29,182 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Single lightweight guardian service for SCR01's 2.31 GiB RAM:
- * - Charging Cutoff & Thermal Guard (30s tick, fail-safe <20%)
- * - Data Usage 80%/95% alerts
- * - Unknown non-Trusted MAC hotspot alerts
+ * Single consolidated lightweight foreground service for SCR01:
+ * - Event-driven Charging Cutoff & Thermal Guard (listens to ACTION_BATTERY_CHANGED + slow fallback timer)
+ * - Local RFC 8484 DoH AdBlock Forwarder (0.0.0.0:5353, RAM LRU cache, fail-open)
+ *
+ * Automatically stops itself when neither Charging/Thermal Guard nor DoH AdBlock is enabled.
  */
 class GuardForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var tickJob: Job? = null
-    private val seenUnknownMacs = mutableSetOf<String>()
+    private val dohServer = DohProxyServer()
+    private val evalInFlight = AtomicBoolean(false)
+
+    private var batteryReceiverRegistered = false
+    private var safetyTimerJob: Job? = null
+    private var lastEvalMs = 0L
+    private var lastAcOnline = false
     private var lowBattAlerted = false
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = SystemClock.elapsedRealtime()
+            val force = intent.action == Intent.ACTION_POWER_CONNECTED ||
+                intent.action == Intent.ACTION_POWER_DISCONNECTED
+            if (!force && now - lastEvalMs < MIN_EVAL_GAP_MS) return
+            scope.launch { evaluateChargingOnce() }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         RootBridge.init(applicationContext)
+        DohAdblockController.attachServer(dohServer)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "SCR01 Guard", NotificationManager.IMPORTANCE_LOW)
             )
         }
-        startForeground(NOTIF_ID, buildNotification("Monitoring battery, thermal & hotspot"))
+        startForeground(NOTIF_ID, buildNotification(getString(R.string.guard_notif_starting)))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (tickJob?.isActive != true) {
-            tickJob = scope.launch {
-                val chargeEngine = ChargingThermalEngine(this@GuardForegroundService)
-                val dataEngine = DataUsageEngine(this@GuardForegroundService)
-                val registry = ClientRegistryStore(this@GuardForegroundService)
-                var counter = 0
+        val chargeCfg = ChargingThermalEngine(this).loadConfig()
+        val dohCfg = DohAdblockController.loadConfig(this)
 
-                while (isActive) {
-                    if (RootBridge.isConnected()) {
-                        // 1. Charging Cutoff + Thermal Guard every 30s
-                        val (decision, reason) = chargeEngine.evaluateAndApply()
-                        if (decision.name != "NO_CHANGE") {
-                            TelegramBotService.notifyBatteryThermal(this@GuardForegroundService, "Battery/Thermal: $reason")
-                        }
+        val needCharge = chargeCfg.anyGuardActive
+        val needDoh = dohCfg.enabled
 
-                        // Low battery alert (<20%)
-                        val soc = chargeEngine.readSnapshot().soc
-                        if (soc != null && soc < 20 && !lowBattAlerted) {
-                            lowBattAlerted = true
-                            TelegramBotService.notifyBatteryThermal(this@GuardForegroundService, "Low battery warning: $soc%")
-                        } else if (soc != null && soc >= 25) {
-                            lowBattAlerted = false
-                        }
+        if (!needCharge && !needDoh) {
+            scope.launch {
+                dohServer.stopAndClearRules()
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
 
-                        // 2. Unknown non-Trusted MAC check every 30s
-                        registry.reload()
-                        val staOut = RootBridge.exec(StructuredCommands.CMD_HOSTAPD_ALL_STA, timeoutMs = 4000)?.stdout.orEmpty()
-                        val activeMacs = HardwareParsers.parseHostapdAllSta(staOut).mapNotNull { it["mac"] }.toSet()
-                        seenUnknownMacs.retainAll(activeMacs)
-                        for (mac in activeMacs) {
-                            if (!registry.isTrusted(mac) && seenUnknownMacs.add(mac)) {
-                                TelegramBotService.notifyUnknownMac(this@GuardForegroundService, mac, registry.displayName(mac))
-                            }
-                        }
+        // Update notification text to reflect active modules accurately
+        updateNotification(needCharge, needDoh, dohCfg.shortLabel())
 
-                        // 3. Data Usage alert check every 5 minutes (10 * 30s)
-                        if (counter % 10 == 0) {
-                            val dSnap = dataEngine.readSnapshot()
-                            val crossed = dataEngine.consumeAlertIfNeeded(dSnap)
-                            if (crossed != null) {
-                                TelegramBotService.notifyDataAlert(
-                                    this@GuardForegroundService,
-                                    "Data usage alert: $crossed% (${HardwareParsers.formatBytes(dSnap.cycleBytes)} / ${HardwareParsers.formatBytes(dSnap.limitBytes)})"
-                                )
-                            }
-                        }
-                        counter++
-                    }
-                    delay(30_000L)
+        // 1. Sync event-driven Charging/Thermal Guard
+        if (needCharge) {
+            registerBatteryReceiverIfNeeded()
+            startSafetyTimerIfNeeded()
+            scope.launch { evaluateChargingOnce() }
+        } else {
+            unregisterBatteryReceiverIfNeeded()
+            safetyTimerJob?.cancel()
+            safetyTimerJob = null
+        }
+
+        // 2. Sync Local DoH AdBlock Forwarder
+        scope.launch {
+            waitForRootBriefly()
+            if (needDoh) {
+                DohAdblockController.cleanupLegacyHostsIfPresent(this@GuardForegroundService)
+                val ok = dohServer.startOrUpdate(dohCfg)
+                if (!ok) {
+                    val err = dohServer.snapshotStats().lastError ?: "start failed"
+                    updateNotification(needCharge, true, "Error: $err")
                 }
+            } else {
+                dohServer.stopAndClearRules()
             }
         }
+
         return START_STICKY
     }
 
+    private suspend fun waitForRootBriefly() {
+        var waited = 0
+        while (!RootBridge.isConnected() && waited < 15) {
+            delay(1_000L)
+            waited++
+        }
+    }
+
+    private suspend fun evaluateChargingOnce() {
+        if (!RootBridge.isConnected()) return
+        if (!evalInFlight.compareAndSet(false, true)) return
+        try {
+            lastEvalMs = SystemClock.elapsedRealtime()
+            val engine = ChargingThermalEngine(this)
+            val result = engine.evaluateAndApply()
+            lastAcOnline = result.snapshot.acOnline
+
+            if (result.decision != ChargingDecision.NO_CHANGE) {
+                TelegramBotService.notifyBatteryThermal(this, result.reason)
+            }
+
+            val soc = result.snapshot.soc
+            if (soc != null && soc < ChargingThermalEngine.FAILSAFE_MIN_SOC && !lowBattAlerted) {
+                lowBattAlerted = true
+                TelegramBotService.notifyBatteryThermal(this, "Low battery warning: $soc%")
+            } else if (soc != null && soc >= 25) {
+                lowBattAlerted = false
+            }
+        } finally {
+            evalInFlight.set(false)
+        }
+    }
+
+    private fun startSafetyTimerIfNeeded() {
+        if (safetyTimerJob?.isActive == true) return
+        safetyTimerJob = scope.launch {
+            while (isActive) {
+                // Slow safety net for MT6360 chg_temp changes while charging; relaxed when unplugged
+                val intervalMs = if (lastAcOnline) CHARGING_TIMER_MS else IDLE_TIMER_MS
+                delay(intervalMs)
+                evaluateChargingOnce()
+            }
+        }
+    }
+
+    private fun registerBatteryReceiverIfNeeded() {
+        if (batteryReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        runCatching {
+            registerReceiver(batteryReceiver, filter)
+            batteryReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterBatteryReceiverIfNeeded() {
+        if (!batteryReceiverRegistered) return
+        runCatching { unregisterReceiver(batteryReceiver) }
+        batteryReceiverRegistered = false
+    }
+
     override fun onDestroy() {
-        tickJob?.cancel()
+        unregisterBatteryReceiverIfNeeded()
+        safetyTimerJob?.cancel()
+        // Synchronously clear iptables redirect rules before closing socket & cancelling scope
+        dohServer.stopAndClearRules()
+        DohAdblockController.attachServer(null)
         scope.cancel()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun updateNotification(needCharge: Boolean, needDoh: Boolean, dohLabel: String) {
+        val text = when {
+            needCharge && needDoh -> getString(R.string.guard_notif_both, dohLabel)
+            needDoh -> getString(R.string.guard_notif_doh, dohLabel)
+            else -> getString(R.string.guard_notif_charge)
+        }
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildNotification(text))
+    }
 
     private fun buildNotification(text: String): Notification {
         val open = PendingIntent.getActivity(
@@ -138,12 +226,29 @@ class GuardForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "scr01_guard"
         private const val NOTIF_ID = 3001
+        private const val ACTION_RELOAD_STATE = "com.scr01.utilities.ACTION_GUARD_RELOAD"
+        private const val MIN_EVAL_GAP_MS = 5_000L
+        private const val CHARGING_TIMER_MS = 60_000L
+        private const val IDLE_TIMER_MS = 5 * 60_000L
 
         fun start(context: Context) {
             val intent = Intent(context, GuardForegroundService::class.java)
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
                 else context.startService(intent)
+            }
+        }
+
+        fun reloadState(context: Context) {
+            val appCtx = context.applicationContext
+            if (!shouldRun(appCtx)) {
+                stop(appCtx)
+                return
+            }
+            val intent = Intent(appCtx, GuardForegroundService::class.java).setAction(ACTION_RELOAD_STATE)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appCtx.startForegroundService(intent)
+                else appCtx.startService(intent)
             }
         }
 
@@ -154,15 +259,17 @@ class GuardForegroundService : Service() {
             }
         }
 
-        fun syncRunning(context: Context) {
+        fun shouldRun(context: Context): Boolean {
             val appCtx = context.applicationContext
             val chargeCfg = ChargingThermalEngine(appCtx).loadConfig()
-            val tgEnabled = TelegramSecurePrefs.isEnabledFast(appCtx)
-            if (chargeCfg.cutoffEnabled || chargeCfg.thermalGuardEnabled || tgEnabled) {
-                start(appCtx)
-            } else {
-                stop(appCtx)
-            }
+            val dohEnabled = DohAdblockController.isEnabledFast(appCtx)
+            return chargeCfg.anyGuardActive || dohEnabled
+        }
+
+        fun syncRunning(context: Context) {
+            val appCtx = context.applicationContext
+            if (shouldRun(appCtx)) start(appCtx)
+            else stop(appCtx)
         }
     }
 }
