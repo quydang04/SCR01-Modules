@@ -34,7 +34,7 @@ Supports direct tab deep-links via `open_tab` intent extra (`"signal"` / `"ttl"`
 ## KernelSU-Next Root Setup
 
 KernelSU-Next hides `su` from newly installed apps by default:
-1. Install `SCR01-NetTool-v1.0.0.apk` from [SCR01-Modules Releases (`scr01_nettool-v1.0.0`)](https://github.com/quydang04/SCR01-Modules/releases/tag/scr01_nettool-v1.0.0).
+1. Install `SCR01-NetTool-v1.1.0.apk` from [SCR01-Modules Releases (`scr01_nettool-v1.1.0`)](https://github.com/quydang04/SCR01-Modules/releases/tag/scr01_nettool-v1.1.0).
 2. Open **KernelSU-Next Manager → Superuser**.
 3. Enable root access for **SCR01 NetTool**.
 4. Open **SCR01 NetTool** and tap **Refresh** (or grant location/phone permissions directly with the in-app **Auto-grant via Root** button).
