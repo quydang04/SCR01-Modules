@@ -11,17 +11,43 @@ class TelegramAuditLogger(context: Context) {
 
     private val file = File(context.applicationContext.filesDir, "telegram_audit.log")
     private val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US)
+    private val ringBuffer = ArrayDeque<String>(MAX_LINES)
+    private var seeded = false
     private var approxLines = -1
 
     @Synchronized
-    fun log(action: String, detail: String = "") {
+    private fun ensureSeededLocked() {
+        if (seeded) return
+        seeded = true
         runCatching {
-            val safeDetail = redact(detail).take(200)
-            val line = "${fmt.format(Date())} | $action" + if (safeDetail.isNotEmpty()) " | $safeDetail" else ""
-            if (approxLines < 0) {
-                approxLines = if (file.exists()) file.useLines { it.count() } else 0
+            if (!file.exists()) {
+                approxLines = 0
+                return
             }
-            // Lightweight append-only write (protects eMMC from rewriting entire file every event)
+            val lines = file.readLines(Charsets.UTF_8)
+            approxLines = lines.size
+            lines.takeLast(MAX_LINES).forEach { ringBuffer.addLast(it) }
+        }.onFailure {
+            approxLines = 0
+        }
+    }
+
+    /**
+     * Logs an event to the in-RAM ring buffer (visible via `/log`).
+     * Only writes to eMMC (`telegram_audit.log`) when [persist] is true
+     * (reserved for critical security, confirmed, or file-transfer events).
+     */
+    @Synchronized
+    fun log(action: String, detail: String = "", persist: Boolean = false) {
+        ensureSeededLocked()
+        val safeDetail = redact(detail).take(200)
+        val line = "${fmt.format(Date())} | $action" + if (safeDetail.isNotEmpty()) " | $safeDetail" else ""
+        if (ringBuffer.size >= MAX_LINES) ringBuffer.removeFirst()
+        ringBuffer.addLast(line)
+
+        if (!persist) return
+
+        runCatching {
             FileOutputStream(file, true).use { out ->
                 out.write((line + "\n").toByteArray(Charsets.UTF_8))
             }
@@ -35,13 +61,16 @@ class TelegramAuditLogger(context: Context) {
     }
 
     @Synchronized
-    fun readTail(count: Int = 25): String = runCatching {
-        if (!file.exists()) return "(no audit entries)"
-        file.readLines(Charsets.UTF_8).takeLast(count).joinToString("\n")
-    }.getOrDefault("(read error)")
+    fun readTail(count: Int = 25): String {
+        ensureSeededLocked()
+        if (ringBuffer.isEmpty()) return "(no audit entries)"
+        return ringBuffer.takeLast(count.coerceAtLeast(1)).joinToString("\n")
+    }
 
     @Synchronized
     fun clear() {
+        ringBuffer.clear()
+        seeded = true
         runCatching {
             if (file.exists()) file.delete()
             approxLines = 0
@@ -49,7 +78,7 @@ class TelegramAuditLogger(context: Context) {
     }
 
     companion object {
-        private const val MAX_LINES = 100
+        private const val MAX_LINES = 80
         private const val COMPACT_THRESHOLD = 150
         private val TOKEN_REGEX = Regex("(?<!\\d)\\d{6,12}:[A-Za-z0-9_-]{20,60}")
 

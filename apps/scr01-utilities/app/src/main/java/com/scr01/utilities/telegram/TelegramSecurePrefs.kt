@@ -36,6 +36,8 @@ class TelegramSecurePrefs private constructor(context: Context) {
     private var cachedMode: String = prefs.getString("mode", MODE_PUSH_ONLY) ?: MODE_PUSH_ONLY
     @Volatile
     private var cachedUpdateId: Long = runtimePrefs.getLong(KEY_UPDATE_ID, prefs.getLong(KEY_UPDATE_ID, 0L))
+    @Volatile
+    private var lastFlushedUpdateId: Long = cachedUpdateId
     private var updatesSinceFlush = 0
     private var lastFlushMs = SystemClock.elapsedRealtime()
 
@@ -76,7 +78,13 @@ class TelegramSecurePrefs private constructor(context: Context) {
 
     @Synchronized
     fun flushUpdateIdNow() {
+        if (cachedUpdateId == lastFlushedUpdateId) {
+            updatesSinceFlush = 0
+            lastFlushMs = SystemClock.elapsedRealtime()
+            return
+        }
         runtimePrefs.edit().putLong(KEY_UPDATE_ID, cachedUpdateId).apply()
+        lastFlushedUpdateId = cachedUpdateId
         updatesSinceFlush = 0
         lastFlushMs = SystemClock.elapsedRealtime()
     }
@@ -92,8 +100,8 @@ class TelegramSecurePrefs private constructor(context: Context) {
         private const val BOOT_FLAG_PREFS = "scr01_tg_boot_flag"
         private const val BOOT_FLAG_KEY = "enabled"
         private const val KEY_UPDATE_ID = "last_update_id"
-        private const val FLUSH_EVERY_UPDATES = 20
-        private const val FLUSH_INTERVAL_MS = 60_000L
+        private const val FLUSH_EVERY_UPDATES = 50
+        private const val FLUSH_INTERVAL_MS = 300_000L
 
         const val MODE_PUSH_ONLY = "PUSH_ONLY"
         const val MODE_TWO_WAY = "TWO_WAY"

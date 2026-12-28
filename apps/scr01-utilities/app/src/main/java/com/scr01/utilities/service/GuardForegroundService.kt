@@ -62,6 +62,7 @@ class GuardForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running.set(true)
         RootBridge.init(applicationContext)
         DohAdblockController.attachServer(dohServer)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -185,6 +186,7 @@ class GuardForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        running.set(false)
         unregisterBatteryReceiverIfNeeded()
         safetyTimerJob?.cancel()
         // Synchronously clear iptables redirect rules before closing socket & cancelling scope
@@ -230,6 +232,16 @@ class GuardForegroundService : Service() {
         private const val MIN_EVAL_GAP_MS = 5_000L
         private const val CHARGING_TIMER_MS = 60_000L
         private const val IDLE_TIMER_MS = 5 * 60_000L
+        private val running = AtomicBoolean(false)
+
+        fun isRunning(): Boolean = running.get()
+
+        fun ensureRunning(context: Context) {
+            val appCtx = context.applicationContext
+            if (shouldRun(appCtx) && !isRunning()) {
+                start(appCtx)
+            }
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, GuardForegroundService::class.java)

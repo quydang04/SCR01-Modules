@@ -209,18 +209,22 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
             val rows = JSONArray()
                 .put(JSONArray()
                     .put(JSONObject().put("text", if (isVi) "📊 Trạng thái" else "📊 Status").put("callback_data", "dash:status"))
+                    .put(JSONObject().put("text", if (isVi) "📡 Đo sóng" else "📡 Signal").put("callback_data", "dash:signal")))
+                .put(JSONArray()
+                    .put(JSONObject().put("text", if (isVi) "📶 Wi-Fi" else "📶 Wi-Fi").put("callback_data", "dash:wifi"))
+                    .put(JSONObject().put("text", if (isVi) "📈 Data Usage" else "📈 Data Usage").put("callback_data", "dash:data")))
+                .put(JSONArray()
+                    .put(JSONObject().put("text", if (isVi) "🌐 Mạng & TTL" else "🌐 Net & TTL").put("callback_data", "dash:net"))
                     .put(JSONObject().put("text", if (isVi) "🌡 Phần cứng" else "🌡 Hardware").put("callback_data", "dash:hw")))
                 .put(JSONArray()
                     .put(JSONObject().put("text", if (isVi) "🔋 Pin & Nhiệt" else "🔋 Battery").put("callback_data", "dash:thermal"))
-                    .put(JSONObject().put("text", if (isVi) "📶 Mạng & TTL" else "📶 Net & TTL").put("callback_data", "dash:net")))
+                    .put(JSONObject().put("text", if (isVi) "🛡️ AdBlock DoH" else "🛡️ AdBlock DoH").put("callback_data", "dash:adblock")))
                 .put(JSONArray()
-                    .put(JSONObject().put("text", if (isVi) "🛡️ AdBlock DoH" else "🛡️ AdBlock DoH").put("callback_data", "dash:adblock"))
-                    .put(JSONObject().put("text", if (isVi) "💬 Tin nhắn SMS" else "💬 SMS").put("callback_data", "dash:sms")))
+                    .put(JSONObject().put("text", if (isVi) "💬 Tin nhắn SMS" else "💬 SMS").put("callback_data", "dash:sms"))
+                    .put(JSONObject().put("text", if (isVi) "❓ Hướng dẫn" else "❓ Help").put("callback_data", "dash:help")))
                 .put(JSONArray()
                     .put(JSONObject().put("text", if (isVi) "☀️ Bật màn hình" else "☀️ Wake").put("callback_data", "quick:/wake"))
                     .put(JSONObject().put("text", if (isVi) "🌙 Tắt màn hình" else "🌙 Sleep").put("callback_data", "quick:/sleep")))
-                .put(JSONArray()
-                    .put(JSONObject().put("text", if (isVi) "❓ Hướng dẫn (/help)" else "❓ Help (/help)").put("callback_data", "dash:help")))
             return JSONObject().put("inline_keyboard", rows)
         }
 
@@ -228,11 +232,22 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
             refreshTarget: String,
             isVi: Boolean = true,
             extraRow: List<Pair<String, String>> = emptyList()
+        ): JSONObject = buildSubPageKeyboardRows(
+            refreshTarget = refreshTarget,
+            isVi = isVi,
+            extraRows = if (extraRow.isEmpty()) emptyList() else listOf(extraRow)
+        )
+
+        fun buildSubPageKeyboardRows(
+            refreshTarget: String,
+            isVi: Boolean = true,
+            extraRows: List<List<Pair<String, String>>> = emptyList()
         ): JSONObject {
             val rows = JSONArray()
-            if (extraRow.isNotEmpty()) {
+            extraRows.forEach { rowItems ->
+                if (rowItems.isEmpty()) return@forEach
                 val extra = JSONArray()
-                extraRow.forEach { (label, cbData) ->
+                rowItems.forEach { (label, cbData) ->
                     extra.put(JSONObject().put("text", label).put("callback_data", cbData))
                 }
                 rows.put(extra)

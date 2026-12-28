@@ -21,8 +21,10 @@ import com.scr01.utilities.hardware.HardwarePageController
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.RootConnectionState
 import com.scr01.utilities.root.StructuredCommands
+import com.scr01.utilities.service.GuardForegroundService
 import com.scr01.utilities.sms.SmsNotificationHelper
 import com.scr01.utilities.sms.SmsPageController
+import com.scr01.utilities.telegram.TelegramBotService
 import com.scr01.utilities.tweaks.TweaksPageController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private var activeTab = TAB_HARDWARE
     private var updatingNav = false
     private var autoGrantAttempted = false
+    private var servicesSynced = false
     private val prefs by lazy { getSharedPreferences("scr01_utilities_prefs", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -244,6 +247,13 @@ class MainActivity : AppCompatActivity() {
                                     withContext(Dispatchers.IO) {
                                         RootBridge.exec(StructuredCommands.CMD_PM_GRANT_SELF, arrayOf(packageName), 6000)
                                     }
+                                }
+                            }
+                            if (!servicesSynced) {
+                                servicesSynced = true
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    GuardForegroundService.ensureRunning(applicationContext)
+                                    TelegramBotService.ensureRunning(applicationContext)
                                 }
                             }
                             when (activeTab) {

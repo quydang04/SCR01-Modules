@@ -18,8 +18,8 @@ All modules avoid modifying `/system`, `/optics`, or `/prism` directly so **SCRo
 
 | App ID | Name | Version | Author | Download | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `scr01_nettool` | [SCR01 NetTool](apps/scr01-nettool/README.md) | `v1.1.0` | `quydang04` | [Download `.apk`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_nettool-v1.1.0/SCR01-NetTool-v1.1.0.apk) | 4G/5G (SA & NSA) Signal Monitor (`netmonster-core`) + Public IPv4/IPv6/GeoIP + 3-tier Root TTL/Hop Limit Changer with lightweight C `NFQUEUE` daemon (`libttl_nfq.so`) for SCR01's stock `4.14.186` kernel. Integrates with `scr01_vietnamese` **Tiện ích** shortcuts (`Đo sóng` / `Thay đổi TTL`). |
-| `scr01_utilities` | SCR01 Utilities | `v1.1.0` | `quydang04` | [Download `.apk`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_utilities-v1.1.0/SCR01-Utilities-v1.1.0.apk) | Hardware telemetry, SMS, root file manager (`lib7zz`), DoH AdBlock forwarder, Telegram bot (`/help`, `/send`, lifecycle alerts), Public IPv4/IPv6/GeoIP, charging/thermal tweaks, and battery/eMMC optimizations. |
+| `scr01_nettool` | [SCR01 NetTool](apps/scr01-nettool/README.md) | `v1.1.1` | `quydang04` | [Download `.apk`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_nettool-v1.1.1/SCR01-NetTool-v1.1.1.apk) | 4G/5G (SA & NSA) Signal Monitor (`netmonster-core`) + Public IPv4/IPv6/GeoIP + 3-tier Root TTL/Hop Limit Changer (`libttl_nfq.so`) + instant post-root launch hook (`service.d`). Integrates with `scr01_vietnamese` **Tiện ích** shortcuts (`Đo sóng` / `Thay đổi TTL`). |
+| `scr01_utilities` | SCR01 Utilities | `v1.2.1` | `quydang04` | [Download `.apk`](https://github.com/quydang04/SCR01-Modules/releases/download/scr01_utilities-v1.2.1/SCR01-Utilities-v1.2.1.apk) | Hardware telemetry, SMS, root file manager (`lib7zz`), DoH AdBlock, compact anti-spam Telegram bot (`/wifi` + 2.4/5 GHz + spoiler password, `/signal` 4G/5G unmasked Root + neighbors, `/data` MHSHome SI parity + carrier SMS plan lookup `888`/`191`/`9199`, `/send`), RAM-buffered audit logger (eMMC-safe), instant post-root boot launch, and charging/thermal tweaks. |
 
 ## Requirements
 

@@ -20,12 +20,47 @@ object StructuredCommands {
     const val CMD_SET_SMS_ROLE = 27
     const val CMD_DOH_IPTABLES = 28
     const val CMD_CLEANUP_LEGACY_ADBLOCK = 29
+    const val CMD_HOSTAPD_STATUS = 30
+    const val CMD_HOSTAPD_ALL_STA = 31
+    const val CMD_IP_NEIGH_SWLAN0 = 32
+    const val CMD_DUMPSYS_WIFI = 33
+    const val CMD_DUMPSYS_NETSTATS = 34
+    const val CMD_DUMPSYS_TELEPHONY = 35
+    const val CMD_SOFTAP_ACTION = 36
+    const val CMD_SYNC_BOOT_HOOK = 37
+    const val CMD_MHS_DATA_SETTINGS = 38
+    const val CMD_DATA_USAGE_QUERY = 39
+    const val CMD_TELEPHONY_CELLS = 40
+
+    const val BOOT_HOOK_PATH = "/data/adb/service.d/99-scr01-utilities-boot.sh"
+    const val BOOT_HOOK_CONTENT = "#!/system/bin/sh\n" +
+        "(\n" +
+        "  i=0\n" +
+        "  while [ \"$(getprop sys.boot_completed 2>/dev/null)\" != \"1\" ] && [ \"${'$'}i\" -lt 40 ]; do\n" +
+        "    sleep 1\n" +
+        "    i=${'$'}((i + 1))\n" +
+        "  done\n" +
+        "  am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_ROOT_READY --receiver-include-background >/dev/null 2>&1\n" +
+        "  sleep 4\n" +
+        "  last_pid=$(pidof com.scr01.utilities 2>/dev/null)\n" +
+        "  for delay in 16 15 15 20 25; do\n" +
+        "    sleep \"${'$'}delay\"\n" +
+        "    cur_pid=$(pidof com.scr01.utilities 2>/dev/null)\n" +
+        "    if [ -z \"${'$'}cur_pid\" ] || [ \"${'$'}cur_pid\" != \"${'$'}last_pid\" ]; then\n" +
+        "      sleep 3\n" +
+        "      am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_ENSURE_SERVICES --receiver-include-background >/dev/null 2>&1\n" +
+        "      sleep 3\n" +
+        "      last_pid=$(pidof com.scr01.utilities 2>/dev/null)\n" +
+        "    fi\n" +
+        "  done\n" +
+        ") &\n"
 
     private val SAFE_PROP_REGEX = Regex("^[a-zA-Z0-9._-]{1,80}$")
     private val SAFE_PORT_REGEX = Regex("^[0-9]{4,5}$")
     private val ALLOWED_SELF_PERMS = listOf(
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_PHONE_STATE",
         "android.permission.READ_SMS",
         "android.permission.SEND_SMS",
@@ -144,6 +179,30 @@ object StructuredCommands {
                 )
             )
             CMD_DOH_IPTABLES -> buildDohArgv(safeArgs)
+            CMD_HOSTAPD_STATUS -> listOf(
+                listOf("/vendor/bin/hostapd_cli", "-p", "/data/vendor/wifi/hostapd/ctrl", "-i", "swlan0", "status")
+            )
+            CMD_HOSTAPD_ALL_STA -> listOf(
+                listOf("/vendor/bin/hostapd_cli", "-p", "/data/vendor/wifi/hostapd/ctrl", "-i", "swlan0", "all_sta")
+            )
+            CMD_IP_NEIGH_SWLAN0 -> listOf(
+                listOf("/system/bin/ip", "neigh", "show", "dev", "swlan0")
+            )
+            CMD_DUMPSYS_WIFI -> listOf(listOf("/system/bin/dumpsys", "wifi"))
+            CMD_DUMPSYS_NETSTATS -> listOf(listOf("/system/bin/dumpsys", "netstats"))
+            CMD_DUMPSYS_TELEPHONY -> listOf(listOf("/system/bin/dumpsys", "telephony.registry"))
+            CMD_SOFTAP_ACTION -> null // Handled directly inside Scr01RootService without shell
+            CMD_SYNC_BOOT_HOOK -> null // Handled directly inside Scr01RootService (avoids needless eMMC writes)
+            CMD_DATA_USAGE_QUERY -> null // Handled directly inside Scr01RootService via NetworkStatsManager
+            CMD_TELEPHONY_CELLS -> null // Handled directly inside Scr01RootService via TelephonyManager (uid=0)
+            CMD_MHS_DATA_SETTINGS -> listOf(
+                listOf(
+                    BUSYBOX, "sh", "-c",
+                    "for k in mhs_data_usage_month_max mhs_data_usage_days_max mhs_data_usage_month_start_billing " +
+                        "scr01_bak_mhs_data_usage_month_max scr01_bak_mhs_data_usage_days_max scr01_bak_mhs_data_usage_month_start_billing; do " +
+                        "echo \"\$k=\$(/system/bin/settings get system \$k 2>/dev/null)\"; done"
+                )
+            )
             CMD_CLEANUP_LEGACY_ADBLOCK -> listOf(
                 listOf(
                     BUSYBOX, "sh", "-c",

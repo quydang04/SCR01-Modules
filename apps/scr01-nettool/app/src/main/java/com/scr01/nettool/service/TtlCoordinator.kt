@@ -47,6 +47,9 @@ object TtlCoordinator {
             lastError = status.lastError
         )
         syncExternalSurfaces(appCtx, cfg, status)
+        if (status.rootAvailable) {
+            syncBootHookIfChanged(cfg.enabled && cfg.applyOnBoot)
+        }
         status
     }
 
@@ -78,6 +81,9 @@ object TtlCoordinator {
 
         updateKeepAliveService(appCtx, safeConfig)
         syncExternalSurfaces(appCtx, safeConfig, status)
+        if (status.rootAvailable) {
+            syncBootHookIfChanged(safeConfig.enabled && safeConfig.applyOnBoot)
+        }
         result
     }
 
@@ -129,6 +135,15 @@ object TtlCoordinator {
             applyConfig(appCtx, cfg)
         }
         return _state.value.status
+    }
+
+    @Volatile
+    private var lastSyncedBootHook: Boolean? = null
+
+    private suspend fun syncBootHookIfChanged(enabled: Boolean) {
+        if (lastSyncedBootHook == enabled) return
+        com.scr01.nettool.receiver.BootCompletedReceiver.syncBootHook(enabled)
+        lastSyncedBootHook = enabled
     }
 
     private fun updateKeepAliveService(context: Context, config: TtlConfig) {

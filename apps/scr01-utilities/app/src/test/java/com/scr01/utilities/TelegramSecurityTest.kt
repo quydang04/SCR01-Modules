@@ -59,4 +59,14 @@ class TelegramSecurityTest {
     fun escapeHtmlEscapesSpecialChars() {
         assertEquals("&lt;b&gt;A &amp; B&lt;/b&gt;", TelegramApiClient.escapeHtml("<b>A & B</b>"))
     }
+
+    @Test
+    fun wifiAndSignalCommandsAreNoLongerRemoved() {
+        assertTrue("/wifi" !in TelegramCommandRouter.REMOVED_COMMANDS)
+        assertTrue("/clients" !in TelegramCommandRouter.REMOVED_COMMANDS)
+        assertTrue("/data" !in TelegramCommandRouter.REMOVED_COMMANDS)
+        assertTrue("/signal" !in TelegramCommandRouter.REMOVED_COMMANDS)
+        assertTrue("/block" in TelegramCommandRouter.REMOVED_COMMANDS)
+        assertTrue("/sh" in TelegramCommandRouter.BANNED_COMMANDS)
+    }
 }

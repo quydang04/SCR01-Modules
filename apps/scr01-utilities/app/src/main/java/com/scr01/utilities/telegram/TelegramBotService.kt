@@ -16,6 +16,7 @@ import com.scr01.utilities.R
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.RootConnectionState
 import com.scr01.utilities.sms.SmsRepository
+import com.scr01.utilities.tweaks.CarrierPlanRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +43,7 @@ class TelegramBotService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running.set(true)
         RootBridge.init(applicationContext)
         prefs = TelegramSecurePrefs.getInstance(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -112,6 +114,7 @@ class TelegramBotService : Service() {
     }
 
     override fun onDestroy() {
+        running.set(false)
         stopPolling()
         if (::prefs.isInitialized) prefs.flushUpdateIdNow()
         scope.cancel()
@@ -150,6 +153,18 @@ class TelegramBotService : Service() {
         private val clockFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
         private val lastPowerNotifMs = AtomicLong(0L)
         private val bootRootNotified = AtomicBoolean(false)
+        private val running = AtomicBoolean(false)
+
+        fun isRunning(): Boolean = running.get()
+
+        fun ensureRunning(context: Context) {
+            val appCtx = context.applicationContext
+            if (isRunning() || !TelegramSecurePrefs.isEnabledFast(appCtx)) return
+            val p = TelegramSecurePrefs.getInstance(appCtx)
+            if (p.isEnabled() && p.isConfigured()) {
+                start(appCtx)
+            }
+        }
 
         @Volatile
         private var sharedApi: TelegramApiClient? = null
@@ -238,6 +253,8 @@ class TelegramBotService : Service() {
         }
 
         fun notifyIncomingSms(context: Context, sender: String, body: String) {
+            // Avoid duplicate raw SMS push while user tapped "Check plan" in /data
+            if (CarrierPlanRepository.shouldSuppressIncomingPush(sender)) return
             val otp = SmsRepository.extractOtp(body)
             val safeSender = TelegramApiClient.escapeHtml(sender)
             val safeBody = TelegramApiClient.escapeHtml(body.take(1500))

@@ -1,10 +1,13 @@
 package com.scr01.utilities.root
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.os.IBinder
+import androidx.core.content.ContextCompat
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
 import com.topjohnwu.superuser.nio.FileSystemManager
@@ -57,6 +60,22 @@ object RootBridge {
             retryAttempt = 0
             retryJob?.cancel()
             _state.value = RootConnectionState.CONNECTED
+            appContext?.let { ctx ->
+                scope.launch {
+                    runCatching {
+                        com.scr01.utilities.service.BootCompletedReceiver.syncBootHookIfConnected(ctx)
+                    }
+                    runCatching {
+                        if (ContextCompat.checkSelfPermission(
+                                ctx,
+                                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            exec(StructuredCommands.CMD_PM_GRANT_SELF, arrayOf(ctx.packageName), 8_000)
+                        }
+                    }
+                }
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
