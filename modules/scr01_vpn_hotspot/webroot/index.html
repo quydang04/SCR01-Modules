@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VPN Hotspot</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #161618;
+    --surface-press: #222225;
+    --divider: #262629;
+    --text: #f2f2f4;
+    --sub: #8e8e93;
+    --section: #9e9ea5;
+    --accent: #3d8bff;
+    --green: #45c466;
+    --warn: #f5a623;
+    --red: #ff4f5e;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  body {
+    padding: 0 12px 28px;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    padding: 0 6px;
+  }
+  .topbar h1 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--text);
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .icon-btn:active { background: var(--surface-press); }
+  .icon-btn svg {
+    width: 22px;
+    height: 22px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .spin { animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .card {
+    background: var(--surface);
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .hero { padding: 18px 18px 14px; }
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hero-top-left {
+    padding-right: 12px;
+  }
+  .hero-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--text);
+  }
+  .hero-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .hero-status {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .hero-status .dot-bar {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--sub);
+    margin-right: 7px;
+    flex-shrink: 0;
+  }
+  .hero-status .st-text {
+    font-weight: 600;
+    margin-right: 7px;
+  }
+  .hero-status.on .dot-bar { background: var(--green); }
+  .hero-status.on .st-text { color: var(--green); }
+  .hero-status.off .dot-bar { background: #636366; }
+  .hero-status.off .st-text { color: var(--sub); }
+  .hero-status.err .dot-bar { background: var(--red); }
+  .hero-status.err .st-text { color: var(--red); }
+
+  .metrics {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--divider);
+    display: flex;
+    text-align: center;
+  }
+  .metric {
+    flex: 1;
+    padding: 2px 4px;
+    border-right: 1px solid var(--divider);
+  }
+  .metric:last-child { border-right: none; }
+  .metric .m-lbl {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    color: var(--sub);
+    text-transform: uppercase;
+  }
+  .metric .m-val {
+    margin-top: 4px;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .metric .m-val.green { color: var(--green); }
+  .metric .m-unit {
+    margin-top: 1px;
+    font-size: 11px;
+    color: var(--sub);
+  }
+  .updated {
+    margin-top: 10px;
+    text-align: right;
+    font-size: 11.5px;
+    color: #6e6e73;
+  }
+
+  /* Android 11 WebView-safe One UI Switch (no inset shorthand) */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+  .slider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #3a3a3d;
+    border-radius: 999px;
+    transition: background 0.18s ease;
+    cursor: pointer;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    left: 3px;
+    top: 3px;
+    background: #ffffff;
+    border-radius: 50%;
+    transition: transform 0.18s ease;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .switch input:disabled + .slider { opacity: 0.5; }
+
+  .section {
+    margin: 18px 0 8px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--section);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    position: relative;
+  }
+  .row + .row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: var(--divider);
+  }
+  .row .k {
+    font-size: 14.5px;
+    color: var(--sub);
+    flex-shrink: 0;
+    margin-right: 12px;
+  }
+  .row .v {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text);
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .v.green { color: var(--green); }
+  .v.accent { color: var(--accent); }
+  .v.warn { color: var(--warn); }
+  .v.muted { color: var(--sub); font-weight: 500; }
+
+  .action-row {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .action-row:active { background: var(--surface-press); }
+  .action-row:disabled { opacity: 0.45; }
+  .action-meta {
+    display: flex;
+    flex-direction: column;
+    padding-right: 12px;
+  }
+  .action-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .action-title.accent { color: var(--accent); }
+  .action-title.danger { color: var(--red); }
+  .action-desc {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--sub);
+  }
+  .chev {
+    color: #5e5e63;
+    font-size: 20px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .toast {
+    margin: 10px 14px 0;
+    font-size: 12.5px;
+    color: var(--accent);
+    min-height: 16px;
+  }
+  .toast.err { color: var(--red); }
+
+  .log-wrap { padding: 12px 16px; }
+  pre {
+    margin: 0;
+    max-height: 170px;
+    overflow: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #a8a8b0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <h1>VPN Hotspot</h1>
+    <button id="refreshBtn" class="icon-btn" onclick="refreshAll(true)" aria-label="Làm mới">
+      <svg viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+        <polyline points="21 3 21 9 15 9"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="card hero">
+    <div class="hero-top">
+      <div class="hero-top-left">
+        <div class="hero-title">swlan0 → tun0</div>
+        <div class="hero-sub">Chia sẻ VPN qua Wi-Fi Hotspot</div>
+      </div>
+      <label class="switch" aria-label="Bật tắt VPN Hotspot">
+        <input id="masterSwitch" type="checkbox" onchange="onToggle(this)">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div id="heroStatus" class="hero-status off">
+      <span class="dot-bar"></span>
+      <span id="statusText" class="st-text">Đang tải...</span>
+      <span id="statusMeta"></span>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="m-lbl">Tải xuống</div>
+        <div id="rxVal" class="m-val green">0</div>
+        <div id="rxUnit" class="m-unit">B</div>
+      </div>
+      <div class="metric">
+        <div class="m-lbl">Tải lên</div>
+        <div id="txVal" class="m-val">0</div>
+        <div id="txUnit" class="m-unit">B</div>
+      </div>
+      <div class="metric">
+        <div class="m-lbl">Chặn QUIC</div>
+        <div id="quicVal" class="m-val">0</div>
+        <div class="m-unit">gói</div>
+      </div>
+    </div>
+    <div id="updatedAt" class="updated">Đang cập nhật...</div>
+  </div>
+
+  <div class="section">Trạng thái mạng</div>
+  <div class="card">
+    <div class="row">
+      <span class="k">VPN (tun0)</span>
+      <span id="tun0" class="v muted">--</span>
+    </div>
+    <div class="row">
+      <span class="k">Hotspot (swlan0)</span>
+      <span id="swlan0" class="v muted">--</span>
+    </div>
+    <div class="row">
+      <span class="k">Định tuyến</span>
+      <span id="routeOk" class="v muted">--</span>
+    </div>
+    <div class="row">
+      <span class="k">IPv6 trên swlan0</span>
+      <span id="ipv6" class="v muted">--</span>
+    </div>
+    <div class="row">
+      <span class="k">TCP / MSS</span>
+      <span id="tcpMss" class="v">--</span>
+    </div>
+    <div class="row">
+      <span class="k">Kill-switch (rmnet0)</span>
+      <span id="killBlk" class="v muted">0 gói</span>
+    </div>
+  </div>
+
+  <div class="section">Điều khiển</div>
+  <div class="card">
+    <button id="btnReload" class="row action-row" onclick="runAction('reload')">
+      <span class="action-meta">
+        <span class="action-title accent">Nạp lại rule</span>
+        <span class="action-desc">Áp dụng lại định tuyến swlan0 → tun0 &amp; tối ưu TCP</span>
+      </span>
+      <span class="chev">›</span>
+    </button>
+    <button id="btnPower" class="row action-row" onclick="runAction('toggle')">
+      <span class="action-meta">
+        <span id="powerTitle" class="action-title">Tắt VPN Hotspot</span>
+        <span id="powerDesc" class="action-desc">Trả Wi-Fi Hotspot về mạng mặc định</span>
+      </span>
+      <span class="chev">›</span>
+    </button>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <div class="section">Nhật ký hoạt động</div>
+  <div class="card log-wrap">
+    <pre id="logBox">Đang tải...</pre>
+  </div>
+
+<script>
+const CTL = "/data/adb/modules/scr01_vpn_hotspot/ctl.sh";
+let seq = 0;
+let busy = false;
+let currentOn = false;
+
+function ksuExec(cmd) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
+        reject(new Error("Không tìm thấy KernelSU WebUI API"));
+        return;
+      }
+      const cb = "_cb_" + (++seq) + "_" + Date.now();
+      window[cb] = (errno, stdout, stderr) => {
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      window.ksu.exec(cmd, "{}", cb);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
+function splitBytes(b) {
+  const n = Number(b || 0);
+  if (n >= 1073741824) return { v: (n / 1073741824).toFixed(2), u: "GB" };
+  if (n >= 1048576) return { v: (n / 1048576).toFixed(1), u: "MB" };
+  if (n >= 1024) return { v: (n / 1024).toFixed(0), u: "KB" };
+  return { v: String(n), u: "B" };
+}
+
+function parseKV(text) {
+  const out = {};
+  (text || "").split(/\r?\n/).forEach(line => {
+    const i = line.indexOf("=");
+    if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  });
+  return out;
+}
+
+function nowTime() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+function setToast(msg, isErr) {
+  const el = document.getElementById("toast");
+  el.textContent = msg || "";
+  el.className = "toast" + (isErr ? " err" : "");
+}
+
+function renderStatus(s) {
+  const isOn = s.ACTIVE === "1" && s.PAUSED !== "1";
+  const isDisabled = s.DISABLED === "1";
+  currentOn = isOn;
+
+  const sw = document.getElementById("masterSwitch");
+  sw.checked = isOn;
+  sw.disabled = busy || isDisabled;
+
+  const hs = document.getElementById("heroStatus");
+  const st = document.getElementById("statusText");
+  const sm = document.getElementById("statusMeta");
+  if (isOn) {
+    hs.className = "hero-status on";
+    st.textContent = "Đang chạy";
+    sm.textContent = "· PID " + (s.PID || "-");
+  } else if (isDisabled) {
+    hs.className = "hero-status err";
+    st.textContent = "Module bị tắt";
+    sm.textContent = "";
+  } else {
+    hs.className = "hero-status off";
+    st.textContent = "Đã tắt";
+    sm.textContent = "· Hotspot mặc định";
+  }
+
+  const rx = splitBytes(s.RX_BYTES);
+  const tx = splitBytes(s.TX_BYTES);
+  document.getElementById("rxVal").textContent = rx.v;
+  document.getElementById("rxUnit").textContent = rx.u;
+  document.getElementById("txVal").textContent = tx.v;
+  document.getElementById("txUnit").textContent = tx.u;
+  document.getElementById("quicVal").textContent = s.QUIC_BLOCKED || "0";
+
+  const tun = document.getElementById("tun0");
+  const tunUp = s.TUN0_IP && s.TUN0_IP !== "down";
+  tun.textContent = tunUp ? s.TUN0_IP : "Chưa kết nối";
+  tun.className = "v " + (tunUp ? "green" : "muted");
+
+  const swl = document.getElementById("swlan0");
+  const swlUp = s.SWLAN0_IP && s.SWLAN0_IP !== "down";
+  swl.textContent = swlUp ? s.SWLAN0_IP : "Chưa bật";
+  swl.className = "v " + (swlUp ? "" : "muted");
+
+  const rt = document.getElementById("routeOk");
+  if (s.ROUTE_OK === "1") {
+    rt.textContent = "OK (qua tun0)";
+    rt.className = "v green";
+  } else if (isOn) {
+    rt.textContent = "Chờ kết nối";
+    rt.className = "v warn";
+  } else {
+    rt.textContent = "Mặc định";
+    rt.className = "v muted";
+  }
+
+  const v6 = document.getElementById("ipv6");
+  v6.textContent = s.IPV6_OFF === "1" ? "Đã tắt" : "Đang bật";
+  v6.className = "v " + (s.IPV6_OFF === "1" ? "" : "muted");
+
+  document.getElementById("tcpMss").textContent = (s.TCP_CC || "-") + " · 1440";
+  document.getElementById("killBlk").textContent = (s.KILL_BLOCKED || "0") + " gói";
+
+  const pt = document.getElementById("powerTitle");
+  const pd = document.getElementById("powerDesc");
+  if (isOn) {
+    pt.textContent = "Tắt VPN Hotspot";
+    pt.className = "action-title danger";
+    pd.textContent = "Dừng watcher và trả Hotspot về mạng gốc";
+  } else {
+    pt.textContent = "Bật VPN Hotspot";
+    pt.className = "action-title";
+    pd.textContent = "Định tuyến toàn bộ máy khách Hotspot qua VPN";
+  }
+
+  document.getElementById("updatedAt").textContent = "Cập nhật " + nowTime();
+}
+
+function setBusy(state) {
+  busy = state;
+  document.getElementById("masterSwitch").disabled = state;
+  document.getElementById("btnReload").disabled = state;
+  document.getElementById("btnPower").disabled = state;
+}
+
+async function refreshAll(manual) {
+  const icon = document.querySelector("#refreshBtn svg");
+  if (manual && icon) icon.classList.add("spin");
+  try {
+    const [st, lg] = await Promise.all([
+      ksuExec("sh " + CTL + " status"),
+      ksuExec("sh " + CTL + " log")
+    ]);
+    renderStatus(parseKV(st.stdout));
+    document.getElementById("logBox").textContent = lg.stdout.trim() || "(Chưa có nhật ký)";
+    if (st.stderr && st.stderr.trim()) setToast(st.stderr.trim(), true);
+    else if (manual) setToast("Đã cập nhật", false);
+  } catch (e) {
+    setToast("Lỗi: " + e.message, true);
+  } finally {
+    if (manual && icon) setTimeout(() => icon.classList.remove("spin"), 350);
+  }
+}
+
+async function onToggle(el) {
+  const act = el.checked ? "start" : "stop";
+  await runAction(act);
+}
+
+async function runAction(act) {
+  if (busy) return;
+  setBusy(true);
+  setToast("Đang xử lý...", false);
+  try {
+    const res = await ksuExec("sh " + CTL + " " + act);
+    renderStatus(parseKV(res.stdout));
+    const lg = await ksuExec("sh " + CTL + " log");
+    document.getElementById("logBox").textContent = lg.stdout.trim() || "(Chưa có nhật ký)";
+    if (res.errno === 0) {
+      setToast(act === "reload" ? "Đã nạp lại rule" : "Đã cập nhật trạng thái", false);
+      setTimeout(() => setToast("", false), 2200);
+    } else {
+      setToast(res.stderr || res.stdout || ("Lỗi " + res.errno), true);
+    }
+  } catch (e) {
+    setToast("Lỗi: " + e.message, true);
+  } finally {
+    setBusy(false);
+    document.getElementById("masterSwitch").checked = currentOn;
+  }
+}
+
+refreshAll(false);
+setInterval(() => { if (!busy) refreshAll(false); }, 5000);
+</script>
+</body>
+</html>
