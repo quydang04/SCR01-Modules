@@ -5,6 +5,7 @@ MODDIR=${0%/*}
 [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
 firmware_guard || { log "firmware guard failed"; exit 1; }
 lock || exit 1
+trim_log
 
 log "apply start"
 

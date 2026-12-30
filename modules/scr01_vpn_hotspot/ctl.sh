@@ -1,6 +1,7 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
 PID_FILE="/dev/scr01_vpn_hotspot.pid"
+PAUSE_FILE="/dev/scr01_vpn_hotspot.paused"
 LOG_FILE="/dev/scr01_vpn_hotspot.log"
 
 is_running() {
@@ -17,7 +18,7 @@ is_running() {
 print_status() {
   PID="$(is_running 2>/dev/null || echo '')"
   ACTIVE=0; [ -n "$PID" ] && ACTIVE=1
-  PAUSED=0; [ -e "$MODDIR/paused" ] && PAUSED=1
+  PAUSED=0; [ -e "$PAUSE_FILE" ] && PAUSED=1
   DISABLED=0; [ -e "$MODDIR/disable" ] && DISABLED=1
   TUN0_IP="$(ip -4 addr show dev tun0 2>/dev/null | awk '/inet /{print $2; exit}')"
   SWLAN0_IP="$(ip -4 addr show dev swlan0 2>/dev/null | awk '/inet /{print $2; exit}')"
@@ -48,7 +49,7 @@ print_status() {
 }
 
 do_start() {
-  rm -f "$MODDIR/paused"
+  rm -f "$MODDIR/paused" "$PAUSE_FILE"
   if [ -e "$MODDIR/disable" ]; then
     echo "Module dang bi disable trong KernelSU Manager."
     return 1
@@ -59,7 +60,8 @@ do_start() {
 }
 
 do_stop() {
-  touch "$MODDIR/paused"
+  rm -f "$MODDIR/paused" 2>/dev/null || true
+  touch "$PAUSE_FILE"
   P="$(is_running 2>/dev/null || echo '')"
   if [ -n "$P" ]; then
     kill "$P" 2>/dev/null || true
@@ -79,7 +81,7 @@ case "${1:-status}" in
     print_status
     ;;
   toggle)
-    if is_running >/dev/null 2>&1 && [ ! -e "$MODDIR/paused" ]; then
+    if is_running >/dev/null 2>&1 && [ ! -e "$PAUSE_FILE" ]; then
       do_stop
     else
       do_start

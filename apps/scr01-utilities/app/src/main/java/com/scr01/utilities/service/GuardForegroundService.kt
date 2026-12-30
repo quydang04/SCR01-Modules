@@ -9,6 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -45,10 +48,25 @@ class GuardForegroundService : Service() {
     private val evalInFlight = AtomicBoolean(false)
 
     private var batteryReceiverRegistered = false
+    private var networkCallbackRegistered = false
     private var safetyTimerJob: Job? = null
     private var lastEvalMs = 0L
     private var lastAcOnline = false
     private var lowBattAlerted = false
+
+    private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            dohServer.onNetworkChanged()
+        }
+
+        override fun onLost(network: Network) {
+            dohServer.onNetworkChanged()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            dohServer.onNetworkChanged()
+        }
+    }
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -104,6 +122,11 @@ class GuardForegroundService : Service() {
         }
 
         // 2. Sync Local DoH AdBlock Forwarder
+        if (needDoh) {
+            registerNetworkCallbackIfNeeded()
+        } else {
+            unregisterNetworkCallbackIfNeeded()
+        }
         scope.launch {
             waitForRootBriefly()
             if (needDoh) {
@@ -185,9 +208,28 @@ class GuardForegroundService : Service() {
         batteryReceiverRegistered = false
     }
 
+    private fun registerNetworkCallbackIfNeeded() {
+        if (networkCallbackRegistered) return
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            cm.registerDefaultNetworkCallback(defaultNetworkCallback)
+            networkCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterNetworkCallbackIfNeeded() {
+        if (!networkCallbackRegistered) return
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(defaultNetworkCallback)
+        }
+        networkCallbackRegistered = false
+    }
+
     override fun onDestroy() {
         running.set(false)
         unregisterBatteryReceiverIfNeeded()
+        unregisterNetworkCallbackIfNeeded()
         safetyTimerJob?.cancel()
         // Synchronously clear iptables redirect rules before closing socket & cancelling scope
         dohServer.stopAndClearRules()

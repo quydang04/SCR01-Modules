@@ -32,6 +32,13 @@ log() {
     mkdir -m 0700 "$STATE" 2>/dev/null
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$STATE/run.log"
 }
+trim_run_log() {
+    [ -f "$STATE/run.log" ] || return 0
+    lines=$(wc -l < "$STATE/run.log" 2>/dev/null || echo 0)
+    if [ "${lines:-0}" -gt 120 ]; then
+        tail -n 80 "$STATE/run.log" > "$STATE/run.log.tmp" 2>/dev/null && mv -f "$STATE/run.log.tmp" "$STATE/run.log" || rm -f "$STATE/run.log.tmp"
+    fi
+}
 die() { log "$*"; exit 1; }
 fail() { printf '%s\n' "$*" >&2; return 1; }
 say() { if command -v ui_print >/dev/null 2>&1; then ui_print "$*"; else printf '%s\n' "$*"; fi; }

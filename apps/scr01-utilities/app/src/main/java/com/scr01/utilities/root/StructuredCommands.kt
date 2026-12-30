@@ -31,6 +31,8 @@ object StructuredCommands {
     const val CMD_MHS_DATA_SETTINGS = 38
     const val CMD_DATA_USAGE_QUERY = 39
     const val CMD_TELEPHONY_CELLS = 40
+    const val CMD_PREPARE_LOCALE_SHUTDOWN = 41
+    const val CMD_APPLY_LOCALE = 42
 
     const val BOOT_HOOK_PATH = "/data/adb/service.d/99-scr01-utilities-boot.sh"
     const val BOOT_HOOK_CONTENT = "#!/system/bin/sh\n" +
@@ -134,8 +136,12 @@ object StructuredCommands {
                 when (safeArgs.getOrNull(0)) {
                     "restart_home" -> listOf(listOf("/system/bin/am", "force-stop", "com.samsung.android.mhshome"))
                     "restart_sysui" -> listOf(listOf("/system/bin/pkill", "-TERM", "-f", "com.android.systemui"))
-                    "reboot" -> listOf(listOf("/system/bin/svc", "power", "reboot"))
-                    "shutdown" -> listOf(listOf("/system/bin/svc", "power", "shutdown"))
+                    "reboot" -> listOf(
+                        listOf("/system/bin/svc", "power", "reboot")
+                    )
+                    "shutdown" -> listOf(
+                        listOf("/system/bin/svc", "power", "shutdown")
+                    )
                     else -> null
                 }
             }
@@ -195,6 +201,8 @@ object StructuredCommands {
             CMD_SYNC_BOOT_HOOK -> null // Handled directly inside Scr01RootService (avoids needless eMMC writes)
             CMD_DATA_USAGE_QUERY -> null // Handled directly inside Scr01RootService via NetworkStatsManager
             CMD_TELEPHONY_CELLS -> null // Handled directly inside Scr01RootService via TelephonyManager (uid=0)
+            CMD_PREPARE_LOCALE_SHUTDOWN -> null // Handled directly inside Scr01RootService via LocalePicker.updateLocales
+            CMD_APPLY_LOCALE -> null // Handled directly inside Scr01RootService via LocalePicker.updateLocales
             CMD_MHS_DATA_SETTINGS -> listOf(
                 listOf(
                     BUSYBOX, "sh", "-c",

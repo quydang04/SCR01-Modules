@@ -22,7 +22,10 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 data class DohRuntimeStats(
     val running: Boolean,
@@ -68,6 +71,19 @@ class DohProxyServer {
     private val cacheHits = AtomicLong(0)
     private val blockedCount = AtomicLong(0)
     private val fallbackCount = AtomicLong(0)
+    private val lastEvictMs = AtomicLong(0L)
+
+    fun onNetworkChanged() {
+        evictPoolThrottled(minGapMs = 500L)
+    }
+
+    private fun evictPoolThrottled(minGapMs: Long) {
+        val now = SystemClock.elapsedRealtime()
+        val prev = lastEvictMs.get()
+        if (now - prev >= minGapMs && lastEvictMs.compareAndSet(prev, now)) {
+            SharedHttpClients.evictDohConnections()
+        }
+    }
 
     fun startOrUpdate(config: DohConfig): Boolean {
         val targetUrl = config.resolveUrl()
@@ -290,24 +306,39 @@ class DohProxyServer {
         }
     }.onFailure {
         lastError = it.javaClass.simpleName + ": " + (it.message?.take(60) ?: "timeout")
+        evictPoolThrottled(minGapMs = 5_000L)
     }.getOrNull()
 
     private fun forwardFailOpen(query: ByteArray, length: Int): ByteArray? {
+        val winner = AtomicReference<ByteArray?>(null)
+        val latch = CountDownLatch(1)
+        val remaining = java.util.concurrent.atomic.AtomicInteger(FALLBACK_DNS_IPS.size)
         for (ip in FALLBACK_DNS_IPS) {
-            val res = runCatching {
-                DatagramSocket().use { sock ->
-                    sock.soTimeout = 2500
-                    val addr = InetAddress.getByName(ip)
-                    sock.send(DatagramPacket(query, length, addr, 53))
-                    val buf = ByteArray(2048)
-                    val respPkt = DatagramPacket(buf, buf.size)
-                    sock.receive(respPkt)
-                    respPkt.data.copyOfRange(respPkt.offset, respPkt.offset + respPkt.length)
+            scope.launch(workerDispatcher) {
+                try {
+                    val res = runCatching {
+                        DatagramSocket().use { sock ->
+                            sock.soTimeout = 1_800
+                            val addr = InetAddress.getByName(ip)
+                            sock.send(DatagramPacket(query, length, addr, 53))
+                            val buf = ByteArray(2048)
+                            val respPkt = DatagramPacket(buf, buf.size)
+                            sock.receive(respPkt)
+                            respPkt.data.copyOfRange(respPkt.offset, respPkt.offset + respPkt.length)
+                        }
+                    }.getOrNull()
+                    if (res != null && res.size >= 12 && winner.compareAndSet(null, res)) {
+                        latch.countDown()
+                    }
+                } finally {
+                    if (remaining.decrementAndGet() == 0) {
+                        latch.countDown()
+                    }
                 }
-            }.getOrNull()
-            if (res != null && res.size >= 12) return res
+            }
         }
-        return null
+        runCatching { latch.await(2_000L, TimeUnit.MILLISECONDS) }
+        return winner.get()
     }
 
     private data class CacheEntry(val wireBytes: ByteArray, val expiresAtMs: Long)

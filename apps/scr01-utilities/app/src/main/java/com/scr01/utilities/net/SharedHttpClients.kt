@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit
  * Reuses HTTP/2 connections & thread pool to minimize RAM, CPU, and TLS handshakes.
  */
 object SharedHttpClients {
+    private val dohConnectionPool = ConnectionPool(4, 90, TimeUnit.SECONDS)
+
     private val sharedClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectionPool(ConnectionPool(6, 3, TimeUnit.MINUTES))
@@ -21,10 +23,18 @@ object SharedHttpClients {
 
     val dohClient: OkHttpClient by lazy {
         sharedClient.newBuilder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
-            .writeTimeout(5, TimeUnit.SECONDS)
+            .connectionPool(dohConnectionPool)
+            .pingInterval(30, TimeUnit.SECONDS)
+            .connectTimeout(2_500, TimeUnit.MILLISECONDS)
+            .readTimeout(3_000, TimeUnit.MILLISECONDS)
+            .writeTimeout(3_000, TimeUnit.MILLISECONDS)
+            .callTimeout(3_500, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(true)
             .build()
+    }
+
+    fun evictDohConnections() {
+        runCatching { dohConnectionPool.evictAll() }
     }
 
     val telegramApiClient: OkHttpClient by lazy {

@@ -20,7 +20,7 @@ PAYLOAD_APK="$GENERATED_DIR/MHSHome.apk"
 STOCK_HOME_SHA=d69adf660a95ff156b02ff2f08e52c0c4acf0bdbb5fa8c3b7c5dd48b96138d45
 SCROOT_HOME_SHA=bb226a5f4b7b2fe86b6f24870798a25c605fa123b4d578a69db51c4d50adf1bd
 PATCHED_HOME_SHA=df283ba937aa55df773842ec6dd219cc669178f4395d7a027e9163d4c16ecb07
-VI_NOPOPUP_HOME_SHA=57574f0682b6888453fd3cbce807af2f3b12bdfbe9d04d8c4ddb784fe3e0eeaa
+VI_NOPOPUP_HOME_SHA=fa8b0233ad64807ca3394a0ee08d19102bbda065524cd76b2012099372b50dcf
 MHSHOME_DELTA_SHA=4391a963cd89714c666ead77eff4fda8b3dc76da3515b1d02f130a3e22de66fe
 
 TIMEOUT=/system/bin/timeout
@@ -31,6 +31,15 @@ BZIP2=/system/bin/bzip2
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
+}
+
+trim_log() {
+    [ -f "$LOG_FILE" ] || return 0
+    lines=$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)
+    if [ "${lines:-0}" -gt 120 ]; then
+        tmp_log="$LOG_FILE.tmp.$$"
+        tail -n 80 "$LOG_FILE" > "$tmp_log" 2>/dev/null && mv -f "$tmp_log" "$LOG_FILE" || rm -f "$tmp_log"
+    fi
 }
 
 global_exec() {

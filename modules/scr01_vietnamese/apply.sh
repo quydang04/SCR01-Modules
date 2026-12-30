@@ -246,15 +246,23 @@ if [ "$(global_sha256 "$SYSUI_RRO_TARGET")" = "$SYSUI_RRO_VI_SHA" ] &&
         exit 1
     }
     log "overlays already active and verified (sysui_crc=$SYSUI_RRO_VI_IDMAP_CRC_LE fw_crc=$FW_RRO_VI_IDMAP_CRC_LE)"
+    restore_pending_vietnamese_locale
     log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
     exit 0
 fi
 
 # Atomic activation to prevent stale stock @idmap from pairing with VI overlay APKs:
-# 1. Disable both overlays BEFORE bind-mounting so no process can load a mismatched pair.
-cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
-sleep 1
+# 1. Disable both overlays BEFORE bind-mounting (only if currently enabled) so no process can load a mismatched pair.
+did_disable=0
+if overlay_enabled "$SYSUI_RRO_PKG"; then
+    cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    did_disable=1
+fi
+if overlay_enabled "$FW_RRO_PKG"; then
+    cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
+    did_disable=1
+fi
+[ "$did_disable" = 1 ] && sleep 1
 
 # 2. Bind-mount VI overlay APKs across all watched namespaces (init PID 1 first).
 if ! bind_overlay_across_namespaces "$SYSUI_RRO_PAYLOAD" "$SYSUI_RRO_TARGET" "$SYSUI_RRO_STOCK_SHA" "$SYSUI_RRO_VI_SHA"; then
@@ -318,5 +326,6 @@ if [ -z "$sysui_pid_after" ] || { [ -n "$sysui_pid_before" ] && [ "$sysui_pid_af
 fi
 
 log "overlays enabled and verified: $SYSUI_RRO_PKG (crc=$sysui_crc), $FW_RRO_PKG (crc=$fw_crc)"
+restore_pending_vietnamese_locale
 log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
 exit 0

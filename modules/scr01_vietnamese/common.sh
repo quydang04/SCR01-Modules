@@ -489,3 +489,36 @@ persist_data_usage_settings() {
         : > "$DATA_USAGE_SYNC_MARK" 2>/dev/null || true
     fi
 }
+
+restore_pending_vietnamese_locale() {
+    pending=$(settings get system scr01_vi_restore_pending 2>/dev/null | tr -d '\r\n')
+    [ "$pending" = "1" ] || return 0
+    want_loc=$(settings get system scr01_vi_restore_locale 2>/dev/null | tr -d '\r\n')
+    if [ -z "$want_loc" ] || [ "$want_loc" = "null" ]; then
+        want_loc="vi-VN"
+    fi
+    cur_loc=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    case "$cur_loc" in
+        vi*|VI*)
+            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
+            log "locale already $cur_loc; cleared pending restore"
+            ;;
+        ""|en-US|en_US)
+            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
+            am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_RESTORE_LOCALE --es locale "$want_loc" --receiver-include-background >/dev/null 2>&1 || true
+            sleep 3
+            if [ "$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')" != "$want_loc" ]; then
+                settings put system system_locales "$want_loc" >/dev/null 2>&1 || true
+                /data/adb/ksud resetprop persist.sys.locale "$want_loc" >/dev/null 2>&1 || true
+                reload_mhshome
+                log "restored Vietnamese locale ($want_loc) via fallback resetprop + reload"
+            else
+                log "restored Vietnamese locale ($want_loc) smoothly via LocalePicker (no extra reload)"
+            fi
+            ;;
+        *)
+            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
+            log "skipping Vietnamese locale restore (current locale=$cur_loc)"
+            ;;
+    esac
+}

@@ -7,6 +7,7 @@ module_on || exit 0
 firmware_guard && need_tools && lock || exit 1
 mkdir -m 0700 "$STATE" 2>/dev/null
 chmod 0700 "$STATE" 2>/dev/null
+trim_run_log
 rm -f "$STATE/rollback_boot"
 [ "$(hash "$PAYLOAD")" = "$CANDIDATE" ] && boot=$(boot_id) || die 'Payload hash mismatch'
 
@@ -100,21 +101,28 @@ fi
 # Capability overlay bind + idmap refresh.
 lift_overlay || { sleep "${WAIT_TICK:-3}" 2>/dev/null || sleep 3; lift_overlay; } || die 'Overlay enable or resource lookup failed'
 
-# SMS role bootstrap.
+# SMS role bootstrap (try non-destructive add-role-holder first to avoid killing
+# com.scr01.utilities and causing status-bar/DoH flicker).
 check_role
 if [ "$cur_role" != "$APP" ]; then
     role_ok() { [ "$(role 2>/dev/null)" = "$APP" ]; }
-    run pm disable-user --user 0 "$APP" >/dev/null 2>&1
-    run pm enable --user 0 "$APP" >/dev/null 2>&1
-    wait_for 10 1 role_ok || {
-        run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
-        wait_for 10 1 role_ok
-    } || die 'Role bootstrap failed'
-    put role_changed 1 && put role_app "$APP" || exit 1
-    if [ "$(get enabled)" = 0 ]; then
-        run pm default-state --user 0 "$APP" >/dev/null && wait_for 5 0.4 role_ok || die 'Role lost while restoring enabled state'
+    run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
+    if wait_for 5 1 role_ok; then
+        put role_changed 1 && put role_app "$APP" || exit 1
+        log "SMS role bootstrapped to $APP (non-destructive)"
+    else
+        run pm disable-user --user 0 "$APP" >/dev/null 2>&1
+        run pm enable --user 0 "$APP" >/dev/null 2>&1
+        wait_for 10 1 role_ok || {
+            run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
+            wait_for 10 1 role_ok
+        } || die 'Role bootstrap failed'
+        put role_changed 1 && put role_app "$APP" || exit 1
+        if [ "$(get enabled)" = 0 ]; then
+            run pm default-state --user 0 "$APP" >/dev/null && wait_for 5 0.4 role_ok || die 'Role lost while restoring enabled state'
+        fi
+        log "SMS role bootstrapped to $APP (fallback)"
     fi
-    log "SMS role bootstrapped to $APP"
 fi
 
 # Best-effort Doze whitelist so Android does not throttle inbound SMS delivery.
@@ -218,6 +226,33 @@ if ! phone_capable || [ "$(get phone_restart_boot)" != "$boot" ]; then
         [ "$(getprop gsm.sim.state)" = LOADED ] && phone_capable && resource_true
     }
     wait_for 45 1 phone_up || die 'Phone restart recovery failed'
+    # Recover cellular data (rmnet0) automatically if modem/PDN stays wedged after phone restart
+    rmnet_has_ip() {
+        ip -4 addr show dev rmnet0 2>/dev/null | grep -q 'inet ' ||
+            ip -6 addr show dev rmnet0 scope global 2>/dev/null | grep -q 'inet6 '
+    }
+    if [ "$(run settings get global mobile_data 2>/dev/null | tr -d '\r\n')" = "1" ] &&
+       [ "$(run settings get global airplane_mode_on 2>/dev/null | tr -d '\r\n')" != "1" ]; then
+        if ! wait_for 18 1 rmnet_has_ip; then
+            log 'rmnet0 has no IP after phone restart; cycling mobile data'
+            run svc data disable >/dev/null 2>&1 || true
+            sleep 2
+            run svc data enable >/dev/null 2>&1 || true
+            if ! wait_for 15 1 rmnet_has_ip; then
+                log 'mobile data still wedged; cycling airplane mode 2s'
+                run cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+                sleep 2
+                run cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
+                if wait_for 20 1 rmnet_has_ip; then
+                    log 'rmnet0 recovered after airplane mode cycle'
+                else
+                    log 'rmnet0 still has no IP after recovery attempts (non-fatal)'
+                fi
+            else
+                log 'rmnet0 recovered after mobile data cycle'
+            fi
+        fi
+    fi
 fi
 
 resource_true && phone_capable && [ "$(role 2>/dev/null)" = "$APP" ] || die 'Final verification failed'

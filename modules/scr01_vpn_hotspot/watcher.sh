@@ -1,6 +1,7 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
 PID_FILE="/dev/scr01_vpn_hotspot.pid"
+PAUSE_FILE="/dev/scr01_vpn_hotspot.paused"
 LOG_FILE="/dev/scr01_vpn_hotspot.log"
 
 log_msg() {
@@ -13,6 +14,8 @@ log_msg() {
 clear_rules() {
   ip rule del pref 5010 2>/dev/null || true
   ip rule del pref 5020 2>/dev/null || true
+  ip rule del pref 5110 2>/dev/null || true
+  ip rule del pref 5120 2>/dev/null || true
   ip route flush cache 2>/dev/null || true
 
   iptables -w -t nat -D POSTROUTING -j VPN_HS_NAT 2>/dev/null || true
@@ -46,9 +49,8 @@ apply_sysctls() {
   echo 0 > /proc/sys/net/ipv4/tcp_slow_start_after_idle 2>/dev/null || true
   echo 3 > /proc/sys/net/ipv4/tcp_fastopen 2>/dev/null || true
   echo 1 > /proc/sys/net/ipv4/tcp_mtu_probing 2>/dev/null || true
-  echo 16777216 > /proc/sys/net/core/rmem_max 2>/dev/null || true
-  echo 16777216 > /proc/sys/net/core/wmem_max 2>/dev/null || true
-  echo "1048576 3145728 16777216" > /proc/sys/net/ipv4/tcp_wmem 2>/dev/null || true
+  echo 4194304 > /proc/sys/net/core/rmem_max 2>/dev/null || true
+  echo 4194304 > /proc/sys/net/core/wmem_max 2>/dev/null || true
 }
 
 apply_rules() {
@@ -59,8 +61,10 @@ apply_rules() {
 
   ip rule del pref 5010 2>/dev/null || true
   ip rule del pref 5020 2>/dev/null || true
-  ip rule add iif swlan0 lookup local_network pref 5010 2>/dev/null || true
-  ip rule add iif swlan0 lookup tun0 pref 5020 2>/dev/null || true
+  ip rule del pref 5110 2>/dev/null || true
+  ip rule del pref 5120 2>/dev/null || true
+  ip rule add iif swlan0 lookup local_network pref 5110 2>/dev/null || true
+  ip rule add iif swlan0 lookup tun0 pref 5120 2>/dev/null || true
   ip route flush cache 2>/dev/null || true
 
   iptables -w -t nat -D POSTROUTING -j VPN_HS_NAT 2>/dev/null || true
@@ -114,7 +118,11 @@ if [ "${1:-}" = "--reload" ]; then
 fi
 
 if [ "${1:-}" != "--daemon" ]; then
-  if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ] || [ -e "$MODDIR/paused" ]; then
+  if [ -e "$MODDIR/paused" ]; then
+    touch "$PAUSE_FILE" 2>/dev/null || true
+    rm -f "$MODDIR/paused" 2>/dev/null || true
+  fi
+  if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ] || [ -e "$PAUSE_FILE" ]; then
     clear_rules
     exit 0
   fi
@@ -155,10 +163,10 @@ log_msg "watcher started pid=$$"
 LAST_STATE=""
 APPLIED=0
 while true; do
-  if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ] || [ -e "$MODDIR/paused" ]; then
+  if [ -e "$PAUSE_FILE" ]; then
     clear_rules
     rm -f "$PID_FILE"
-    log_msg "stopped by flag (disable/remove/paused); rules cleared"
+    log_msg "stopped by pause flag ($PAUSE_FILE); rules cleared"
     exit 0
   fi
 
@@ -166,17 +174,17 @@ while true; do
     TUN_IDX="$(cat /sys/class/net/tun0/ifindex 2>/dev/null)"
     SW_IDX="$(cat /sys/class/net/swlan0/ifindex 2>/dev/null)"
     CUR_STATE="${SW_IDX}:${TUN_IDX}"
-    HAS_5020=0
-    ip rule list 2>/dev/null | grep -q "^5020:" && HAS_5020=1
+    HAS_5120=0
+    ip rule list 2>/dev/null | grep -q "^5120:" && HAS_5120=1
     DIS_V6="$(cat /proc/sys/net/ipv6/conf/swlan0/disable_ipv6 2>/dev/null)"
     HAS_FWD=0
     iptables -w -C FORWARD -j VPN_HS_FWD 2>/dev/null && HAS_FWD=1
 
-    if [ "$APPLIED" -eq 0 ] || [ "$CUR_STATE" != "$LAST_STATE" ] || [ "$HAS_5020" -eq 0 ] || [ "$DIS_V6" != "1" ] || [ "$HAS_FWD" -eq 0 ]; then
+    if [ "$APPLIED" -eq 0 ] || [ "$CUR_STATE" != "$LAST_STATE" ] || [ "$HAS_5120" -eq 0 ] || [ "$DIS_V6" != "1" ] || [ "$HAS_FWD" -eq 0 ]; then
       apply_rules
       APPLIED=1
       LAST_STATE="$CUR_STATE"
-      log_msg "applied swlan0->tun0 (state=$CUR_STATE has5020=$HAS_5020 disV6=$DIS_V6 hasFwd=$HAS_FWD)"
+      log_msg "applied swlan0->tun0 (state=$CUR_STATE has5120=$HAS_5120 disV6=$DIS_V6 hasFwd=$HAS_FWD)"
     fi
   else
     if [ "$APPLIED" -eq 1 ]; then
@@ -187,5 +195,9 @@ while true; do
     fi
   fi
 
-  sleep 3
+  if [ "$APPLIED" -eq 1 ]; then
+    sleep 5
+  else
+    sleep 10
+  fi
 done

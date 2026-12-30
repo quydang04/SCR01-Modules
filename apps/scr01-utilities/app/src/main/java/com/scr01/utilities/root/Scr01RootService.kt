@@ -78,6 +78,18 @@ class Scr01RootService : RootService() {
             if (cmdId == StructuredCommands.CMD_TELEPHONY_CELLS) {
                 return handleTelephonyCellsQuery()
             }
+            if (cmdId == StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN) {
+                return handlePrepareLocaleShutdown()
+            }
+            if (cmdId == StructuredCommands.CMD_APPLY_LOCALE) {
+                return handleApplyLocale(args ?: emptyArray())
+            }
+            if (cmdId == StructuredCommands.CMD_POWER_ACTION) {
+                val sub = args?.firstOrNull()
+                if (sub == "reboot" || sub == "shutdown") {
+                    handlePrepareLocaleShutdown()
+                }
+            }
             val argvList = StructuredCommands.buildArgvList(cmdId, args)
                 ?: return CommandResultParcel(-1, "", "Command rejected by allowlist", false)
             val safeTimeout = timeoutMs.coerceIn(1000, 600_000).toLong()
@@ -720,6 +732,44 @@ class Scr01RootService : RootService() {
             wasActive && restarted -> "updated_restarted"
             wasActive && !restarted -> "updated_restart_failed"
             else -> "updated"
+        }
+    }
+
+    private fun handlePrepareLocaleShutdown(): CommandResultParcel {
+        val getProp = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128)
+        var cur = getProp.stdout.trim()
+        if (cur.isEmpty()) {
+            cur = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
+                .stdout.trim().takeIf { it != "null" }.orEmpty()
+        }
+        if (cur.startsWith("vi", ignoreCase = true)) {
+            runArgv(listOf("/system/bin/settings", "put", "system", "scr01_vi_restore_pending", "1"), 2_000L, 64)
+            runArgv(listOf("/system/bin/settings", "put", "system", "scr01_vi_restore_locale", cur), 2_000L, 64)
+            val applied = handleApplyLocale(arrayOf("en-US"))
+            return if (applied.exitCode == 0) {
+                CommandResultParcel(0, "prepared:$cur->en-US", "", false)
+            } else {
+                applied
+            }
+        }
+        return CommandResultParcel(0, "noop:$cur", "", false)
+    }
+
+    private fun handleApplyLocale(args: Array<String>): CommandResultParcel {
+        val tag = args.getOrNull(0)?.trim().orEmpty()
+        val localeTagRegex = Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2}(,[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2})*$")
+        if (tag.isEmpty() || !localeTagRegex.matches(tag)) {
+            return CommandResultParcel(-1, "", "Invalid locale tag", false)
+        }
+        return runCatching {
+            val localeList = android.os.LocaleList.forLanguageTags(tag)
+            val picker = Class.forName("com.android.internal.app.LocalePicker")
+            val method = picker.getMethod("updateLocales", android.os.LocaleList::class.java)
+            method.invoke(null, localeList)
+            CommandResultParcel(0, "applied:$tag", "", false)
+        }.getOrElse { e ->
+            val msg = (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+            CommandResultParcel(-1, "", "updateLocales failed: $msg", false)
         }
     }
 

@@ -1,7 +1,7 @@
 id=scr01_vpn_hotspot
 name=SCR01 VPN Hotspot
-version=v1.0.0
-versionCode=100
+version=v1.0.1
+versionCode=101
 author=quydang04
 description=Chia sẻ VPN (tun0) qua Wi-Fi Hotspot (swlan0) kèm tối ưu mạng (chặn QUIC, TCP cubic, MSS 1440, tắt IPv6 swlan0). Runtime only, không chạm hệ thống.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_vpn_hotspot/update.json

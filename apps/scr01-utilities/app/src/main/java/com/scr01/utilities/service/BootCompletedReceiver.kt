@@ -32,11 +32,24 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val appCtx = context.applicationContext
 
         if (action == Intent.ACTION_SHUTDOWN || action == ACTION_QUICKBOOT_POWEROFF) {
-            if (!TelegramSecurePrefs.isEnabledFast(appCtx)) return
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_500L)
+                    RootBridge.init(appCtx)
+                    val connected = if (RootBridge.isConnected()) {
+                        true
+                    } else {
+                        withTimeoutOrNull(1_200L) {
+                            RootBridge.state.first { it == RootConnectionState.CONNECTED }
+                            true
+                        } ?: false
+                    }
+                    if (connected) {
+                        RootBridge.exec(StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN, timeoutMs = 1_500)
+                    }
+                    if (TelegramSecurePrefs.isEnabledFast(appCtx)) {
+                        TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_000L)
+                    }
                 } finally {
                     pending.finish()
                 }
@@ -79,6 +92,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         internal const val EXTRA_ATTEMPT = "attempt"
         internal const val ACTION_ROOT_READY = "com.scr01.utilities.ACTION_ROOT_READY"
         internal const val ACTION_ENSURE_SERVICES = "com.scr01.utilities.ACTION_ENSURE_SERVICES"
+        internal const val ACTION_RESTORE_LOCALE = "com.scr01.utilities.ACTION_RESTORE_LOCALE"
         private const val ACTION_QUICKBOOT_POWEROFF = "android.intent.action.QUICKBOOT_POWEROFF"
 
         internal fun shouldAutoStart(context: Context): Boolean {
@@ -123,11 +137,10 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
         fun syncComponentEnabled(context: Context) {
             val appCtx = context.applicationContext
-            val shouldEnable = shouldAutoStart(appCtx)
+            // Keep BootCompletedReceiver enabled so ACTION_SHUTDOWN always prepares locale handoff
             appCtx.packageManager.setComponentEnabledSetting(
                 ComponentName(appCtx, BootCompletedReceiver::class.java),
-                if (shouldEnable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP
             )
             if (RootBridge.isConnected()) {
@@ -148,6 +161,33 @@ class BootCompletedReceiver : BroadcastReceiver() {
 class PostBootStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appCtx = context.applicationContext
+        if (intent.action == BootCompletedReceiver.ACTION_RESTORE_LOCALE) {
+            val locale = intent.getStringExtra("locale")?.trim().orEmpty().ifBlank { "vi-VN" }
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    RootBridge.init(appCtx)
+                    val connected = if (RootBridge.isConnected()) {
+                        true
+                    } else {
+                        withTimeoutOrNull(8_000L) {
+                            RootBridge.state.first { it == RootConnectionState.CONNECTED }
+                            true
+                        } ?: false
+                    }
+                    if (connected) {
+                        RootBridge.exec(
+                            StructuredCommands.CMD_APPLY_LOCALE,
+                            arrayOf(locale),
+                            timeoutMs = 5_000
+                        )
+                    }
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         if (!BootCompletedReceiver.shouldAutoStart(appCtx)) return
 
         val fromRootHook = intent.action == BootCompletedReceiver.ACTION_ROOT_READY
