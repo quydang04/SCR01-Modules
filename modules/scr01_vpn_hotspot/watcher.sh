@@ -14,6 +14,7 @@ log_msg() {
 clear_rules() {
   ip rule del pref 5010 2>/dev/null || true
   ip rule del pref 5020 2>/dev/null || true
+  ip rule del pref 5105 2>/dev/null || true
   ip rule del pref 5110 2>/dev/null || true
   ip rule del pref 5120 2>/dev/null || true
   ip route flush cache 2>/dev/null || true
@@ -61,8 +62,10 @@ apply_rules() {
 
   ip rule del pref 5010 2>/dev/null || true
   ip rule del pref 5020 2>/dev/null || true
+  ip rule del pref 5105 2>/dev/null || true
   ip rule del pref 5110 2>/dev/null || true
   ip rule del pref 5120 2>/dev/null || true
+  ip rule add iif lo lookup local_network pref 5105 2>/dev/null || true
   ip rule add iif swlan0 lookup local_network pref 5110 2>/dev/null || true
   ip rule add iif swlan0 lookup tun0 pref 5120 2>/dev/null || true
   ip route flush cache 2>/dev/null || true
@@ -87,6 +90,11 @@ apply_rules() {
   fi
   iptables -w -A VPN_HS_FWD -i swlan0 -o rmnet0 -j REJECT
   iptables -w -I FORWARD 1 -j VPN_HS_FWD
+  # Keep SCR01_DOH_FWD (DoT 853 block) above VPN_HS_FWD when DoH AdBlock is active
+  if iptables -w -C FORWARD -j SCR01_DOH_FWD 2>/dev/null; then
+    while iptables -w -D FORWARD -j SCR01_DOH_FWD 2>/dev/null; do :; done
+    iptables -w -I FORWARD 1 -j SCR01_DOH_FWD
+  fi
 
   iptables -w -t mangle -D FORWARD -j VPN_HS_MSS 2>/dev/null || true
   iptables -w -t mangle -N VPN_HS_MSS 2>/dev/null || true
@@ -174,17 +182,19 @@ while true; do
     TUN_IDX="$(cat /sys/class/net/tun0/ifindex 2>/dev/null)"
     SW_IDX="$(cat /sys/class/net/swlan0/ifindex 2>/dev/null)"
     CUR_STATE="${SW_IDX}:${TUN_IDX}"
+    HAS_5105=0
+    ip rule list 2>/dev/null | grep -q "^5105:" && HAS_5105=1
     HAS_5120=0
     ip rule list 2>/dev/null | grep -q "^5120:" && HAS_5120=1
     DIS_V6="$(cat /proc/sys/net/ipv6/conf/swlan0/disable_ipv6 2>/dev/null)"
     HAS_FWD=0
     iptables -w -C FORWARD -j VPN_HS_FWD 2>/dev/null && HAS_FWD=1
 
-    if [ "$APPLIED" -eq 0 ] || [ "$CUR_STATE" != "$LAST_STATE" ] || [ "$HAS_5120" -eq 0 ] || [ "$DIS_V6" != "1" ] || [ "$HAS_FWD" -eq 0 ]; then
+    if [ "$APPLIED" -eq 0 ] || [ "$CUR_STATE" != "$LAST_STATE" ] || [ "$HAS_5105" -eq 0 ] || [ "$HAS_5120" -eq 0 ] || [ "$DIS_V6" != "1" ] || [ "$HAS_FWD" -eq 0 ]; then
       apply_rules
       APPLIED=1
       LAST_STATE="$CUR_STATE"
-      log_msg "applied swlan0->tun0 (state=$CUR_STATE has5120=$HAS_5120 disV6=$DIS_V6 hasFwd=$HAS_FWD)"
+      log_msg "applied swlan0->tun0 (state=$CUR_STATE has5105=$HAS_5105 has5120=$HAS_5120 disV6=$DIS_V6 hasFwd=$HAS_FWD)"
     fi
   else
     if [ "$APPLIED" -eq 1 ]; then

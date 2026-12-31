@@ -1,5 +1,6 @@
 package com.scr01.utilities
 
+import com.scr01.utilities.net.DohBootstrapDns
 import com.scr01.utilities.tweaks.DnsWireCodec
 import com.scr01.utilities.tweaks.DohConfig
 import com.scr01.utilities.tweaks.DohPreset
@@ -83,5 +84,35 @@ class DohProxyTest {
         val goodCustom = DohConfig(preset = DohPreset.CUSTOM, customUrl = "https://dns.quad9.net/dns-query")
         assertTrue(DohConfig.isValidDohUrl(goodCustom.customUrl))
         assertEquals("https://dns.quad9.net/dns-query", goodCustom.resolveUrl())
+    }
+
+    @Test
+    fun buildIpv4QueryAndExtractAddresses() {
+        val q = DnsWireCodec.buildIpv4Query("dns.quydang.name.vn", 0x4242)
+        assertNotNull(q)
+        val parsed = DnsWireCodec.parseQuestion(q!!)
+        assertNotNull(parsed)
+        assertEquals(0x4242, parsed!!.txId)
+        assertEquals("dns.quydang.name.vn", parsed.qname)
+        assertEquals(DnsWireCodec.QTYPE_A, parsed.qtype)
+
+        val validResp = DnsWireCodec.buildLocalIpv4Response(q, q.size, byteArrayOf(1, 2, 3, 4), 60)!!
+        val addrs = DnsWireCodec.extractIpv4Addresses(validResp)
+        assertEquals(1, addrs.size)
+        assertEquals("1.2.3.4", addrs[0].joinToString(".") { (it.toInt() and 0xFF).toString() })
+
+        val zeroResp = DnsWireCodec.buildLocalIpv4Response(q, q.size, byteArrayOf(0, 0, 0, 0), 60)!!
+        assertTrue(DnsWireCodec.extractIpv4Addresses(zeroResp).isEmpty())
+
+        assertTrue(DnsWireCodec.extractIpv4Addresses(ByteArray(4)).isEmpty())
+    }
+
+    @Test
+    fun dohBootstrapDnsResolvesStaticPresets() {
+        val adguard = DohBootstrapDns.lookup("dns.adguard-dns.com").map { it.hostAddress }
+        assertEquals(listOf("94.140.14.14", "94.140.15.15"), adguard)
+
+        val next = DohBootstrapDns.lookup("dns.nextdns.io").map { it.hostAddress }
+        assertEquals(listOf("45.90.28.0", "45.90.30.0"), next)
     }
 }

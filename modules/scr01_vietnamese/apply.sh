@@ -246,7 +246,7 @@ if [ "$(global_sha256 "$SYSUI_RRO_TARGET")" = "$SYSUI_RRO_VI_SHA" ] &&
         exit 1
     }
     log "overlays already active and verified (sysui_crc=$SYSUI_RRO_VI_IDMAP_CRC_LE fw_crc=$FW_RRO_VI_IDMAP_CRC_LE)"
-    restore_pending_vietnamese_locale
+    sync_ephemeral_vietnamese_locale
     log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
     exit 0
 fi
@@ -326,6 +326,6 @@ if [ -z "$sysui_pid_after" ] || { [ -n "$sysui_pid_before" ] && [ "$sysui_pid_af
 fi
 
 log "overlays enabled and verified: $SYSUI_RRO_PKG (crc=$sysui_crc), $FW_RRO_PKG (crc=$fw_crc)"
-restore_pending_vietnamese_locale
+sync_ephemeral_vietnamese_locale
 log "success: Vietnamese language pack active (MHSHome + SystemUI RRO + Framework RRO)"
 exit 0

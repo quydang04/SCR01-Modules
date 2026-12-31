@@ -15,6 +15,8 @@ lock || exit 1
 trim_log
 log "rollback start (disable=$OPT_DISABLE remove=$OPT_REMOVE)"
 
+rm -f "$VI_ACTIVE_MARK"
+
 # Disable overlays, restart idmap2d, and remove ONLY our two idmap caches (never touch AccentColorCinnamon)
 cmd overlay disable --user 0 "$SYSUI_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
 cmd overlay disable --user 0 "$FW_RRO_PKG" >> "$LOG_FILE" 2>&1 || true
@@ -28,10 +30,20 @@ reload_mhshome
 log "rollback complete: MHSHome.apk now $(global_sha256 "$TARGET_HOME_APK")"
 
 if [ "$OPT_DISABLE" = 1 ]; then
+    put_system_setting_if_changed scr01_vi_ephemeral_mode 0
+    put_system_setting_if_changed scr01_vi_restore_pending 0
+    case "$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')" in
+        vi*|VI*) pin_disk_boot_locale_en_us ;;
+    esac
     : > "$MODDIR/disable"
     log "rollback: module disabled"
 fi
 if [ "$OPT_REMOVE" = 1 ]; then
+    put_system_setting_if_changed scr01_vi_ephemeral_mode 0
+    put_system_setting_if_changed scr01_vi_restore_pending 0
+    case "$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')" in
+        vi*|VI*) pin_disk_boot_locale_en_us ;;
+    esac
     : > "$MODDIR/remove"
     log "rollback: module marked for removal"
 fi

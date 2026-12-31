@@ -167,6 +167,63 @@ object DnsWireCodec {
 
     fun buildServFail(query: ByteArray, length: Int): ByteArray? = buildHeaderOnlyAnswer(query, length, rcode = 2)
 
+    fun buildIpv4Query(hostname: String, txId: Int = 0x1A2B): ByteArray? {
+        val clean = hostname.trim().trimEnd('.').lowercase()
+        if (clean.isEmpty() || clean.length > 253) return null
+        val labels = clean.split('.')
+        val out = ByteArrayOutputStream(18 + clean.length)
+        // Header (12 bytes): RD=1, QDCOUNT=1
+        out.write((txId shr 8) and 0xFF)
+        out.write(txId and 0xFF)
+        out.write(0x01); out.write(0x00)
+        out.write(0x00); out.write(0x01)
+        out.write(0x00); out.write(0x00)
+        out.write(0x00); out.write(0x00)
+        out.write(0x00); out.write(0x00)
+        for (label in labels) {
+            if (label.isEmpty() || label.length > 63) return null
+            val bytes = label.toByteArray(Charsets.US_ASCII)
+            out.write(bytes.size)
+            out.write(bytes)
+        }
+        out.write(0x00)
+        out.write(0x00); out.write(QTYPE_A)
+        out.write(0x00); out.write(QCLASS_IN)
+        return out.toByteArray()
+    }
+
+    fun extractIpv4Addresses(response: ByteArray): List<ByteArray> {
+        if (response.size < 12) return emptyList()
+        val rcode = response[3].toInt() and 0x0F
+        if (rcode != 0) return emptyList()
+        val qdCount = readU16(response, 4)
+        val anCount = readU16(response, 6)
+        if (anCount == 0) return emptyList()
+        var pos = 12
+        repeat(qdCount) {
+            pos = skipName(response, pos)
+            if (pos < 0 || pos + 4 > response.size) return emptyList()
+            pos += 4
+        }
+        val result = ArrayList<ByteArray>(anCount)
+        repeat(anCount) {
+            pos = skipName(response, pos)
+            if (pos < 0 || pos + 10 > response.size) return result
+            val type = readU16(response, pos)
+            val cls = readU16(response, pos + 2)
+            val rdLen = readU16(response, pos + 8)
+            val rdataStart = pos + 10
+            if (rdataStart + rdLen > response.size) return result
+            if (type == QTYPE_A && cls == QCLASS_IN && rdLen == 4) {
+                val ip = response.copyOfRange(rdataStart, rdataStart + 4)
+                val isZero = ip[0] == 0.toByte() && ip[1] == 0.toByte() && ip[2] == 0.toByte() && ip[3] == 0.toByte()
+                if (!isZero) result.add(ip)
+            }
+            pos = rdataStart + rdLen
+        }
+        return result
+    }
+
     private fun buildHeaderOnlyAnswer(query: ByteArray, length: Int, rcode: Int): ByteArray? {
         if (length < 12) return null
         val qEnd = findQuestionEnd(query, length) ?: 12

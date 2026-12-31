@@ -33,6 +33,8 @@ object StructuredCommands {
     const val CMD_TELEPHONY_CELLS = 40
     const val CMD_PREPARE_LOCALE_SHUTDOWN = 41
     const val CMD_APPLY_LOCALE = 42
+    const val CMD_APPLY_EPHEMERAL_LOCALE = 43
+    const val CMD_PIN_SAFE_BOOT_LOCALE = 44
 
     const val BOOT_HOOK_PATH = "/data/adb/service.d/99-scr01-utilities-boot.sh"
     const val BOOT_HOOK_CONTENT = "#!/system/bin/sh\n" +
@@ -201,8 +203,10 @@ object StructuredCommands {
             CMD_SYNC_BOOT_HOOK -> null // Handled directly inside Scr01RootService (avoids needless eMMC writes)
             CMD_DATA_USAGE_QUERY -> null // Handled directly inside Scr01RootService via NetworkStatsManager
             CMD_TELEPHONY_CELLS -> null // Handled directly inside Scr01RootService via TelephonyManager (uid=0)
-            CMD_PREPARE_LOCALE_SHUTDOWN -> null // Handled directly inside Scr01RootService via LocalePicker.updateLocales
+            CMD_PREPARE_LOCALE_SHUTDOWN -> null // Handled directly inside Scr01RootService via safe boot locale pin
             CMD_APPLY_LOCALE -> null // Handled directly inside Scr01RootService via LocalePicker.updateLocales
+            CMD_APPLY_EPHEMERAL_LOCALE -> null // Handled directly inside Scr01RootService via IActivityManager.updateConfiguration
+            CMD_PIN_SAFE_BOOT_LOCALE -> null // Handled directly inside Scr01RootService via setprop/settings
             CMD_MHS_DATA_SETTINGS -> listOf(
                 listOf(
                     BUSYBOX, "sh", "-c",
@@ -241,7 +245,8 @@ object StructuredCommands {
     }
 
     private fun clearDohShellSnippet(): String =
-        "while $IPT -w 2 -t nat -D PREROUTING -j $DOH_PRE_CHAIN 2>/dev/null; do :; done; " +
+        "/system/bin/ip rule del pref 5104 2>/dev/null || true; " +
+            "while $IPT -w 2 -t nat -D PREROUTING -j $DOH_PRE_CHAIN 2>/dev/null; do :; done; " +
             "$IPT -w 2 -t nat -F $DOH_PRE_CHAIN 2>/dev/null || true; " +
             "$IPT -w 2 -t nat -X $DOH_PRE_CHAIN 2>/dev/null || true; " +
             "while $IPT -w 2 -t filter -D INPUT -j $DOH_IN_CHAIN 2>/dev/null; do :; done; " +
@@ -262,6 +267,14 @@ object StructuredCommands {
         return when (op) {
             "clear" -> listOf(listOf(BUSYBOX, "sh", "-c", "${clearDohShellSnippet()}; true"))
             "status" -> listOf(listOf(IPT, "-w", "2", "-t", "nat", "-S", DOH_PRE_CHAIN))
+            "verify" -> listOf(
+                listOf(
+                    BUSYBOX, "sh", "-c",
+                    "$IPT -w 2 -t nat -C PREROUTING -j $DOH_PRE_CHAIN >/dev/null 2>&1 && " +
+                        "$IPT -w 2 -t filter -C INPUT -j $DOH_IN_CHAIN >/dev/null 2>&1 && " +
+                        "/system/bin/ip rule list 2>/dev/null | grep -q '^5104:'"
+                )
+            )
             "apply" -> {
                 val port = args.getOrNull(1) ?: return null
                 val blockDot = args.getOrNull(2) ?: "1"
@@ -273,6 +286,10 @@ object StructuredCommands {
                 val sb = StringBuilder()
                 // Always clear first for idempotency (zero duplicate rules)
                 sb.append(clearDohShellSnippet()).append("; ")
+                // Ensure MediaTek hardware tethering offload does not bypass nat PREROUTING
+                sb.append("/system/bin/settings put global tether_offload_disabled 1 >/dev/null 2>&1 || true; ")
+                // Route local DoH replies to swlan0/rndis clients BEFORE Android's pref 12000 VPN UID rule
+                sb.append("/system/bin/ip rule add iif lo lookup local_network pref 5104 && ")
                 // IPv4 NAT PREROUTING -> redirect hotspot/USB DNS (53) to local DoH proxy
                 sb.append("$IPT -w 2 -t nat -N $DOH_PRE_CHAIN && ")
                 sb.append("$IPT -w 2 -t nat -I PREROUTING 1 -j $DOH_PRE_CHAIN && ")

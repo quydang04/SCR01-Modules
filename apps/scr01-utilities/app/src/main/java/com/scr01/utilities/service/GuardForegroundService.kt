@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import com.scr01.utilities.MainActivity
 import com.scr01.utilities.R
 import com.scr01.utilities.root.RootBridge
+import com.scr01.utilities.root.StructuredCommands
 import com.scr01.utilities.telegram.TelegramBotService
 import com.scr01.utilities.tweaks.ChargingDecision
 import com.scr01.utilities.tweaks.ChargingThermalEngine
@@ -49,10 +51,23 @@ class GuardForegroundService : Service() {
 
     private var batteryReceiverRegistered = false
     private var networkCallbackRegistered = false
+    private var systemEventReceiverRegistered = false
     private var safetyTimerJob: Job? = null
+    private var dohWatchdogJob: Job? = null
+    private var lastVpnTransport: Boolean? = null
     private var lastEvalMs = 0L
     private var lastAcOnline = false
     private var lowBattAlerted = false
+
+    private val systemEventReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val appCtx = context.applicationContext
+            when (intent.action) {
+                Intent.ACTION_SHUTDOWN -> BootCompletedReceiver.handleShutdown(appCtx, goAsync())
+                Intent.ACTION_LOCALE_CHANGED -> BootCompletedReceiver.handleLocaleChanged(appCtx, goAsync())
+            }
+        }
+    }
 
     private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -65,6 +80,15 @@ class GuardForegroundService : Service() {
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
             dohServer.onNetworkChanged()
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val hasVpn = networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val prev = lastVpnTransport
+            lastVpnTransport = hasVpn
+            if (prev != null && prev != hasVpn) {
+                dohServer.onNetworkChanged()
+            }
         }
     }
 
@@ -90,6 +114,7 @@ class GuardForegroundService : Service() {
             )
         }
         startForeground(NOTIF_ID, buildNotification(getString(R.string.guard_notif_starting)))
+        registerSystemEventReceiverIfNeeded()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -124,8 +149,10 @@ class GuardForegroundService : Service() {
         // 2. Sync Local DoH AdBlock Forwarder
         if (needDoh) {
             registerNetworkCallbackIfNeeded()
+            startDohWatchdogIfNeeded()
         } else {
             unregisterNetworkCallbackIfNeeded()
+            stopDohWatchdog()
         }
         scope.launch {
             waitForRootBriefly()
@@ -134,6 +161,7 @@ class GuardForegroundService : Service() {
                 val ok = dohServer.startOrUpdate(dohCfg)
                 if (!ok) {
                     val err = dohServer.snapshotStats().lastError ?: "start failed"
+                    dohServer.stopAndClearRules()
                     updateNotification(needCharge, true, "Error: $err")
                 }
             } else {
@@ -175,6 +203,41 @@ class GuardForegroundService : Service() {
         } finally {
             evalInFlight.set(false)
         }
+    }
+
+    private fun startDohWatchdogIfNeeded() {
+        if (dohWatchdogJob?.isActive == true) return
+        dohWatchdogJob = scope.launch {
+            while (isActive) {
+                delay(DOH_WATCHDOG_INTERVAL_MS)
+                val cfg = DohAdblockController.loadConfig(this@GuardForegroundService)
+                if (!cfg.enabled) {
+                    break
+                }
+                if (!dohServer.isHealthy()) {
+                    if (RootBridge.isConnected()) {
+                        val ok = dohServer.startOrUpdate(cfg)
+                        if (!ok) {
+                            dohServer.stopAndClearRules()
+                        }
+                    }
+                } else if (RootBridge.isConnected()) {
+                    val verify = RootBridge.exec(
+                        StructuredCommands.CMD_DOH_IPTABLES,
+                        arrayOf("verify"),
+                        4_000
+                    )
+                    if (verify?.isSuccess != true) {
+                        dohServer.ensureIptablesApplied()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopDohWatchdog() {
+        dohWatchdogJob?.cancel()
+        dohWatchdogJob = null
     }
 
     private fun startSafetyTimerIfNeeded() {
@@ -226,10 +289,31 @@ class GuardForegroundService : Service() {
         networkCallbackRegistered = false
     }
 
+    private fun registerSystemEventReceiverIfNeeded() {
+        if (systemEventReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SHUTDOWN)
+            addAction(Intent.ACTION_LOCALE_CHANGED)
+            priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+        }
+        runCatching {
+            registerReceiver(systemEventReceiver, filter)
+            systemEventReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterSystemEventReceiverIfNeeded() {
+        if (!systemEventReceiverRegistered) return
+        runCatching { unregisterReceiver(systemEventReceiver) }
+        systemEventReceiverRegistered = false
+    }
+
     override fun onDestroy() {
         running.set(false)
+        unregisterSystemEventReceiverIfNeeded()
         unregisterBatteryReceiverIfNeeded()
         unregisterNetworkCallbackIfNeeded()
+        stopDohWatchdog()
         safetyTimerJob?.cancel()
         // Synchronously clear iptables redirect rules before closing socket & cancelling scope
         dohServer.stopAndClearRules()
@@ -274,6 +358,7 @@ class GuardForegroundService : Service() {
         private const val MIN_EVAL_GAP_MS = 5_000L
         private const val CHARGING_TIMER_MS = 60_000L
         private const val IDLE_TIMER_MS = 5 * 60_000L
+        private const val DOH_WATCHDOG_INTERVAL_MS = 30_000L
         private val running = AtomicBoolean(false)
 
         fun isRunning(): Boolean = running.get()

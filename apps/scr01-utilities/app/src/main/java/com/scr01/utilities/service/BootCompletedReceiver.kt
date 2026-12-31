@@ -9,8 +9,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.LocaleList
 import android.os.SystemClock
 import android.provider.Settings
+import java.util.Locale
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.RootConnectionState
 import com.scr01.utilities.root.StructuredCommands
@@ -31,29 +33,13 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         val appCtx = context.applicationContext
 
+        if (action == Intent.ACTION_LOCALE_CHANGED) {
+            handleLocaleChanged(appCtx, goAsync())
+            return
+        }
+
         if (action == Intent.ACTION_SHUTDOWN || action == ACTION_QUICKBOOT_POWEROFF) {
-            val pending = goAsync()
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    RootBridge.init(appCtx)
-                    val connected = if (RootBridge.isConnected()) {
-                        true
-                    } else {
-                        withTimeoutOrNull(1_200L) {
-                            RootBridge.state.first { it == RootConnectionState.CONNECTED }
-                            true
-                        } ?: false
-                    }
-                    if (connected) {
-                        RootBridge.exec(StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN, timeoutMs = 1_500)
-                    }
-                    if (TelegramSecurePrefs.isEnabledFast(appCtx)) {
-                        TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_000L)
-                    }
-                } finally {
-                    pending.finish()
-                }
-            }
+            handleShutdown(appCtx, goAsync())
             return
         }
 
@@ -93,7 +79,81 @@ class BootCompletedReceiver : BroadcastReceiver() {
         internal const val ACTION_ROOT_READY = "com.scr01.utilities.ACTION_ROOT_READY"
         internal const val ACTION_ENSURE_SERVICES = "com.scr01.utilities.ACTION_ENSURE_SERVICES"
         internal const val ACTION_RESTORE_LOCALE = "com.scr01.utilities.ACTION_RESTORE_LOCALE"
+        internal const val ACTION_APPLY_EPHEMERAL_LOCALE = "com.scr01.utilities.ACTION_APPLY_EPHEMERAL_LOCALE"
+        internal const val VI_ACTIVE_MARK = "/dev/.scr01_vi_active"
+        internal const val KSU_GLUE_SYSFS = "/sys/module/ksu_glue"
         private const val ACTION_QUICKBOOT_POWEROFF = "android.intent.action.QUICKBOOT_POWEROFF"
+        private val shutdownHandled = AtomicBoolean(false)
+
+        internal fun handleShutdown(appCtx: Context, pending: PendingResult?) {
+            if (!shutdownHandled.compareAndSet(false, true)) {
+                pending?.finish()
+                return
+            }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    if (File(KSU_GLUE_SYSFS).isDirectory) {
+                        RootBridge.init(appCtx)
+                        val connected = if (RootBridge.isConnected()) {
+                            true
+                        } else {
+                            withTimeoutOrNull(1_200L) {
+                                RootBridge.state.first { it == RootConnectionState.CONNECTED }
+                                true
+                            } ?: false
+                        }
+                        if (connected) {
+                            RootBridge.exec(StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN, timeoutMs = 1_500)
+                        }
+                    }
+                    if (TelegramSecurePrefs.isEnabledFast(appCtx)) {
+                        TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_000L)
+                    }
+                } finally {
+                    pending?.finish()
+                }
+            }
+        }
+
+        internal fun handleLocaleChanged(appCtx: Context, pending: PendingResult?) {
+            // Strict early-boot safety guard: zero su fork, zero coroutine before root & Vietnamese pack are live
+            if (!File(KSU_GLUE_SYSFS).isDirectory || !File(VI_ACTIVE_MARK).isFile) {
+                pending?.finish()
+                return
+            }
+            val liveTag = (LocaleList.getDefault().get(0)?.toLanguageTag()
+                ?: Locale.getDefault().toLanguageTag()).trim()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    RootBridge.init(appCtx)
+                    val connected = if (RootBridge.isConnected()) {
+                        true
+                    } else {
+                        withTimeoutOrNull(3_000L) {
+                            RootBridge.state.first { it == RootConnectionState.CONNECTED }
+                            true
+                        } ?: false
+                    }
+                    if (connected) {
+                        if (liveTag.startsWith("vi", ignoreCase = true)) {
+                            RootBridge.exec(
+                                StructuredCommands.CMD_PIN_SAFE_BOOT_LOCALE,
+                                arrayOf("pin", liveTag),
+                                timeoutMs = 3_000
+                            )
+                        } else {
+                            RootBridge.exec(
+                                StructuredCommands.CMD_PIN_SAFE_BOOT_LOCALE,
+                                arrayOf("clear"),
+                                timeoutMs = 3_000
+                            )
+                        }
+                    }
+                } finally {
+                    pending?.finish()
+                }
+            }
+        }
 
         internal fun shouldAutoStart(context: Context): Boolean {
             val appCtx = context.applicationContext
@@ -161,6 +221,33 @@ class BootCompletedReceiver : BroadcastReceiver() {
 class PostBootStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appCtx = context.applicationContext
+        if (intent.action == BootCompletedReceiver.ACTION_APPLY_EPHEMERAL_LOCALE) {
+            val locale = intent.getStringExtra("locale")?.trim().orEmpty().ifBlank { "vi-VN" }
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    RootBridge.init(appCtx)
+                    val connected = if (RootBridge.isConnected()) {
+                        true
+                    } else {
+                        withTimeoutOrNull(8_000L) {
+                            RootBridge.state.first { it == RootConnectionState.CONNECTED }
+                            true
+                        } ?: false
+                    }
+                    if (connected) {
+                        RootBridge.exec(
+                            StructuredCommands.CMD_APPLY_EPHEMERAL_LOCALE,
+                            arrayOf(locale),
+                            timeoutMs = 6_000
+                        )
+                    }
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         if (intent.action == BootCompletedReceiver.ACTION_RESTORE_LOCALE) {
             val locale = intent.getStringExtra("locale")?.trim().orEmpty().ifBlank { "vi-VN" }
             val pending = goAsync()

@@ -84,6 +84,12 @@ class Scr01RootService : RootService() {
             if (cmdId == StructuredCommands.CMD_APPLY_LOCALE) {
                 return handleApplyLocale(args ?: emptyArray())
             }
+            if (cmdId == StructuredCommands.CMD_APPLY_EPHEMERAL_LOCALE) {
+                return handleApplyEphemeralLocale(args ?: emptyArray())
+            }
+            if (cmdId == StructuredCommands.CMD_PIN_SAFE_BOOT_LOCALE) {
+                return handlePinSafeBootLocale(args ?: emptyArray())
+            }
             if (cmdId == StructuredCommands.CMD_POWER_ACTION) {
                 val sub = args?.firstOrNull()
                 if (sub == "reboot" || sub == "shutdown") {
@@ -736,23 +742,143 @@ class Scr01RootService : RootService() {
     }
 
     private fun handlePrepareLocaleShutdown(): CommandResultParcel {
-        val getProp = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128)
-        var cur = getProp.stdout.trim()
-        if (cur.isEmpty()) {
-            cur = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
+        return handlePinSafeBootLocale(arrayOf("pin"))
+    }
+
+    private fun readLiveLocaleTag(): String {
+        val fromAm = runCatching {
+            val am = getActivityManagerService() ?: return@runCatching ""
+            val config = am.javaClass.getMethod("getConfiguration").invoke(am) as? android.content.res.Configuration
+                ?: return@runCatching ""
+            val first = config.locales.toLanguageTags().substringBefore(',').trim().replace('_', '-')
+            first
+        }.getOrDefault("")
+        if (fromAm.isNotEmpty()) return fromAm
+        return runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+    }
+
+    private fun getActivityManagerService(): Any? {
+        val amClass = Class.forName("android.app.ActivityManager")
+        return amClass.getMethod("getService").invoke(null)
+    }
+
+    private fun putSystemSettingIfChanged(key: String, value: String) {
+        val cur = runArgv(listOf("/system/bin/settings", "get", "system", key), 2_000L, 128)
+            .stdout.trim()
+        val normalizedCur = if (cur == "null") "" else cur
+        if (normalizedCur != value) {
+            runArgv(listOf("/system/bin/settings", "put", "system", key, value), 2_000L, 64)
+        }
+    }
+
+    private fun pinDiskBootLocaleToEnUs(): Boolean {
+        val curProp = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+        val curDiskProp = runArgv(listOf("/data/adb/ksud", "resetprop", "-P", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+        if (curProp != "en-US" || curDiskProp != "en-US") {
+            runArgv(listOf("/data/adb/ksud", "resetprop", "-n", "-p", "persist.sys.locale", "en-US"), 3_000L, 64)
+        }
+        val curSetting = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
+            .stdout.trim()
+        if (curSetting != "en-US") {
+            runArgv(listOf("/system/bin/settings", "put", "system", "system_locales", "en-US"), 2_000L, 64)
+        }
+        val verifyProp = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+        val verifyDiskProp = runArgv(listOf("/data/adb/ksud", "resetprop", "-P", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+        val verifySetting = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
+            .stdout.trim()
+        return verifyProp == "en-US" && verifyDiskProp == "en-US" && verifySetting == "en-US"
+    }
+
+    private fun handlePinSafeBootLocale(args: Array<String>): CommandResultParcel {
+        val mode = args.getOrNull(0)?.trim()?.lowercase().orEmpty().ifEmpty { "pin" }
+        if (mode == "clear") {
+            putSystemSettingIfChanged("scr01_vi_ephemeral_mode", "0")
+            putSystemSettingIfChanged("scr01_vi_restore_pending", "0")
+            putSystemSettingIfChanged("scr01_vi_desired_locale", "")
+            return CommandResultParcel(0, "cleared", "", false)
+        }
+
+        val argLocale = args.getOrNull(1)?.trim().orEmpty()
+        var desired = when {
+            argLocale.startsWith("vi", ignoreCase = true) -> argLocale
+            else -> readLiveLocaleTag()
+        }
+        if (desired.isEmpty()) {
+            desired = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+        }
+        if (desired.isEmpty()) {
+            desired = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
                 .stdout.trim().takeIf { it != "null" }.orEmpty()
         }
-        if (cur.startsWith("vi", ignoreCase = true)) {
-            runArgv(listOf("/system/bin/settings", "put", "system", "scr01_vi_restore_pending", "1"), 2_000L, 64)
-            runArgv(listOf("/system/bin/settings", "put", "system", "scr01_vi_restore_locale", cur), 2_000L, 64)
-            val applied = handleApplyLocale(arrayOf("en-US"))
-            return if (applied.exitCode == 0) {
-                CommandResultParcel(0, "prepared:$cur->en-US", "", false)
+        if (desired.startsWith("vi", ignoreCase = true)) {
+            putSystemSettingIfChanged("scr01_vi_ephemeral_mode", "1")
+            putSystemSettingIfChanged("scr01_vi_desired_locale", desired)
+            putSystemSettingIfChanged("scr01_vi_restore_pending", "0")
+            val pinnedOk = pinDiskBootLocaleToEnUs()
+            return if (pinnedOk) {
+                CommandResultParcel(0, "pinned:$desired->disk:en-US", "", false)
             } else {
-                applied
+                CommandResultParcel(-1, "", "failed to verify persist.sys.locale/system_locales == en-US", false)
             }
         }
-        return CommandResultParcel(0, "noop:$cur", "", false)
+        return CommandResultParcel(0, "noop:$desired", "", false)
+    }
+
+    private fun handleApplyEphemeralLocale(args: Array<String>): CommandResultParcel {
+        val tag = args.getOrNull(0)?.trim().orEmpty().ifEmpty { "vi-VN" }
+        val localeTagRegex = Regex("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2}(,[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,2})*$")
+        if (!localeTagRegex.matches(tag)) {
+            return CommandResultParcel(-1, "", "Invalid locale tag", false)
+        }
+        val primaryPrefix = tag.substringBefore(',').substringBefore('-').lowercase()
+        return runCatching {
+            val am = getActivityManagerService()
+                ?: return@runCatching CommandResultParcel(-1, "", "ActivityManager service unavailable", false)
+            val getCfg = am.javaClass.getMethod("getConfiguration")
+            val updateCfg = am.javaClass.getMethod("updateConfiguration", android.content.res.Configuration::class.java)
+            val curCfg = getCfg.invoke(am) as? android.content.res.Configuration
+                ?: return@runCatching CommandResultParcel(-1, "", "getConfiguration returned null", false)
+
+            val newCfg = android.content.res.Configuration(curCfg)
+            newCfg.setLocales(android.os.LocaleList.forLanguageTags(tag))
+
+            val userSetLocaleField = runCatching {
+                android.content.res.Configuration::class.java.getField("userSetLocale")
+            }.getOrNull()
+
+            // First attempt: strictly non-persistent RAM-only configuration update
+            userSetLocaleField?.setBoolean(newCfg, false)
+            updateCfg.invoke(am, newCfg)
+
+            var liveNow = readLiveLocaleTag().lowercase()
+            if (!liveNow.startsWith(primaryPrefix)) {
+                // Fallback if Samsung ATMS ignores locale updates when userSetLocale=false
+                userSetLocaleField?.setBoolean(newCfg, true)
+                updateCfg.invoke(am, newCfg)
+                liveNow = readLiveLocaleTag().lowercase()
+            }
+
+            // Always ensure disk boot locale remains safe en-US so next boot never crashes stock MHSHome
+            val curProp = runArgv(listOf("/system/bin/getprop", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+            val curDiskProp = runArgv(listOf("/data/adb/ksud", "resetprop", "-P", "persist.sys.locale"), 2_000L, 128).stdout.trim()
+            val curSet = runArgv(listOf("/system/bin/settings", "get", "system", "system_locales"), 2_000L, 128)
+                .stdout.trim()
+            if (curProp != "en-US" || curDiskProp != "en-US" || curSet != "en-US") {
+                pinDiskBootLocaleToEnUs()
+            }
+
+            if (liveNow.startsWith(primaryPrefix)) {
+                putSystemSettingIfChanged("scr01_vi_ephemeral_mode", "1")
+                putSystemSettingIfChanged("scr01_vi_desired_locale", tag)
+                putSystemSettingIfChanged("scr01_vi_restore_pending", "0")
+                CommandResultParcel(0, "ephemeral:$tag", "", false)
+            } else {
+                CommandResultParcel(-1, "", "live locale did not switch (got $liveNow, want $tag)", false)
+            }
+        }.getOrElse { e ->
+            val msg = (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+            CommandResultParcel(-1, "", "updateConfiguration failed: $msg", false)
+        }
     }
 
     private fun handleApplyLocale(args: Array<String>): CommandResultParcel {

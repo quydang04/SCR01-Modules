@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.2.0 (2026-12-31)
+- **Eliminated early-boot stock `MHSHome` `NumberFormatException` crashes across ALL reboots/shutdowns (Power Menu, ADB, KernelSU, battery pull, or unexpected reset)**:
+  - Replaced the shutdown-only locale handoff with an **ephemeral runtime `vi-VN` + always-safe persisted `en-US` disk locale** architecture (paired with `SCR01 Utilities v1.2.3`).
+  - While Vietnamese mode is active (`scr01_vi_ephemeral_mode=1`), `persist.sys.locale` and `Settings.System.system_locales` remain pinned to `en-US` on disk so every cold boot starts stock `MHSHome` cleanly with zero crashes during the unrooted SCRoot boot window.
+  - After patched `MHSHome.apk` and both Vietnamese RRO overlays are verified, `sync_ephemeral_vietnamese_locale()` applies `vi-VN` in RAM via `IActivityManager.updateConfiguration()` while keeping disk `en-US`, guarded by `/dev/.scr01_vi_active`.
+  - Uses `ksud resetprop -n -p` (direct userspace mmap + atomic persistent property update, avoiding `init`'s `u:r:shell:s0` SELinux property denial), `settings`, and `IActivityManager.updateConfiguration()`, while preserving backward-compatible fallbacks for standalone users.
+  - `rollback.sh --disable`/`--remove` now clears ephemeral flags and ensures disk boot locale is safe (`en-US`).
+
+## v1.1.9 (2026-12-30)
+- Added initial shutdown/boot locale handoff and guarded overlay disable in `apply.sh`.
+
 ## v1.1.8 (2026-12-25)
 - **Removed the carrier name from the Signal Strength (Cường độ tín hiệu) arc on MHSHome.MainActivity** (Portrait and Landscape). All v1.1.7 fixes (system-wide rotation sync, 3-day/1-month Data Usage warning colors, ArcProgress clamping) are preserved.
 

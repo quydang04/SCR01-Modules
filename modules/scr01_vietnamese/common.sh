@@ -51,6 +51,7 @@ PATCHED_SCROOT_SHA=1621c78f03cb15c2b54f0d8a04456d64f109052e1c4aa9d6429637853bbde
 DELTA_SCROOT_SHA=dd8d57229d15b5d13a0ca5c6d812d90ee039a5365b8777895e960377cfd3ac80
 
 DATA_USAGE_SYNC_MARK=/dev/.scr01_data_usage_synced
+VI_ACTIVE_MARK=/dev/.scr01_vi_active
 DATA_USAGE_AP_SENTINEL=SCR01_KEEP_DATA_USAGE
 DATA_USAGE_KEYS="mhs_data_usage_month_max mhs_data_usage_days_max mhs_data_usage_month_warning_show mhs_data_usage_month_limit_show mhs_data_usage_days_warning_show mhs_data_usage_month_start_billing mhs_data_usage_month_warning_accept mhs_data_usage_month_limit_accept mhs_data_usage_days_warning_accept mhs_data_usage_month_mode mhs_data_usage_days_mode"
 
@@ -490,35 +491,146 @@ persist_data_usage_settings() {
     fi
 }
 
-restore_pending_vietnamese_locale() {
+live_locale_tag() {
+    dumpsys activity 2>/dev/null | grep -m1 'mGlobalConfiguration:' | sed -n 's/.*\[\([^],]*\).*/\1/p' | tr -d '\r\n'
+}
+
+pin_disk_boot_locale_en_us() {
+    cur_prop=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    cur_disk=$(/data/adb/ksud resetprop -P persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    if [ "$cur_prop" != "en-US" ] || [ "$cur_disk" != "en-US" ]; then
+        /data/adb/ksud resetprop -n -p persist.sys.locale en-US >> "$LOG_FILE" 2>&1 || true
+    fi
+    cur_set=$(settings get system system_locales 2>/dev/null | tr -d '\r\n')
+    if [ "$cur_set" != "en-US" ]; then
+        settings put system system_locales en-US >> "$LOG_FILE" 2>&1 || true
+    fi
+    v_prop=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    v_disk=$(/data/adb/ksud resetprop -P persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    v_set=$(settings get system system_locales 2>/dev/null | tr -d '\r\n')
+    if [ "$v_prop" = "en-US" ] && [ "$v_disk" = "en-US" ] && [ "$v_set" = "en-US" ]; then
+        return 0
+    fi
+    log "warning: failed to pin safe boot locale on disk (prop=${v_prop:-empty} disk=${v_disk:-empty} settings=${v_set:-empty})"
+    return 1
+}
+
+put_system_setting_if_changed() {
+    _k=$1
+    _v=$2
+    _cur=$(settings get system "$_k" 2>/dev/null | tr -d '\r\n')
+    [ "$_cur" = "null" ] && _cur=""
+    if [ "$_cur" != "$_v" ]; then
+        settings put system "$_k" "$_v" >/dev/null 2>&1 || true
+    fi
+}
+
+sync_ephemeral_vietnamese_locale() {
+    has_utils=0
+    pm path com.scr01.utilities >/dev/null 2>&1 && has_utils=1
+
+    ephem=$(settings get system scr01_vi_ephemeral_mode 2>/dev/null | tr -d '\r\n')
     pending=$(settings get system scr01_vi_restore_pending 2>/dev/null | tr -d '\r\n')
-    [ "$pending" = "1" ] || return 0
-    want_loc=$(settings get system scr01_vi_restore_locale 2>/dev/null | tr -d '\r\n')
+    want_loc=$(settings get system scr01_vi_desired_locale 2>/dev/null | tr -d '\r\n')
+    if [ -z "$want_loc" ] || [ "$want_loc" = "null" ]; then
+        want_loc=$(settings get system scr01_vi_restore_locale 2>/dev/null | tr -d '\r\n')
+    fi
     if [ -z "$want_loc" ] || [ "$want_loc" = "null" ]; then
         want_loc="vi-VN"
     fi
-    cur_loc=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
-    case "$cur_loc" in
+
+    disk_loc=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
+    set_loc=$(settings get system system_locales 2>/dev/null | tr -d '\r\n')
+    live_loc=$(live_locale_tag)
+
+    case "$live_loc" in
         vi*|VI*)
-            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
-            log "locale already $cur_loc; cleared pending restore"
-            ;;
-        ""|en-US|en_US)
-            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
-            am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_RESTORE_LOCALE --es locale "$want_loc" --receiver-include-background >/dev/null 2>&1 || true
-            sleep 3
-            if [ "$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')" != "$want_loc" ]; then
-                settings put system system_locales "$want_loc" >/dev/null 2>&1 || true
-                /data/adb/ksud resetprop persist.sys.locale "$want_loc" >/dev/null 2>&1 || true
-                reload_mhshome
-                log "restored Vietnamese locale ($want_loc) via fallback resetprop + reload"
+            if [ "$has_utils" = 1 ]; then
+                put_system_setting_if_changed scr01_vi_ephemeral_mode 1
+                put_system_setting_if_changed scr01_vi_desired_locale "$want_loc"
+                put_system_setting_if_changed scr01_vi_restore_pending 0
+                case "$disk_loc" in
+                    vi*|VI*)
+                        if pin_disk_boot_locale_en_us; then
+                            log "pinned safe boot locale (en-US) on disk; live UI remains Vietnamese"
+                        fi
+                        ;;
+                    *)
+                        case "$set_loc" in
+                            vi*|VI*)
+                                if pin_disk_boot_locale_en_us; then
+                                    log "pinned safe boot locale (en-US) on disk; live UI remains Vietnamese"
+                                fi
+                                ;;
+                            *)
+                                _disk_p=$(/data/adb/ksud resetprop -P persist.sys.locale 2>/dev/null | tr -d '\r\n')
+                                if [ "$disk_loc" != "en-US" ] || [ "$_disk_p" != "en-US" ] || [ "$set_loc" != "en-US" ]; then
+                                    if pin_disk_boot_locale_en_us; then
+                                        log "pinned safe boot locale (en-US) on disk; live UI remains Vietnamese"
+                                    fi
+                                fi
+                                ;;
+                        esac
+                        ;;
+                esac
             else
-                log "restored Vietnamese locale ($want_loc) smoothly via LocalePicker (no extra reload)"
+                put_system_setting_if_changed scr01_vi_restore_pending 0
+                log "locale already $live_loc; cleared pending restore"
             fi
             ;;
         *)
-            settings put system scr01_vi_restore_pending 0 >/dev/null 2>&1 || true
-            log "skipping Vietnamese locale restore (current locale=$cur_loc)"
+            if [ "$ephem" = "1" ] || [ "$pending" = "1" ]; then
+                put_system_setting_if_changed scr01_vi_restore_pending 0
+                if [ "$has_utils" = 1 ]; then
+                    am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_APPLY_EPHEMERAL_LOCALE --es locale "$want_loc" --receiver-include-background >/dev/null 2>&1 || true
+                    _w=0
+                    applied_ok=0
+                    while [ "$_w" -lt 10 ]; do
+                        sleep 1
+                        _live_now=$(live_locale_tag)
+                        case "$_live_now" in
+                            vi*|VI*)
+                                applied_ok=1
+                                break
+                                ;;
+                        esac
+                        _w=$((_w + 1))
+                    done
+                    if [ "$applied_ok" = 1 ]; then
+                        _dp=$(getprop persist.sys.locale 2>/dev/null | tr -d '\r\n')
+                        _dd=$(/data/adb/ksud resetprop -P persist.sys.locale 2>/dev/null | tr -d '\r\n')
+                        _ds=$(settings get system system_locales 2>/dev/null | tr -d '\r\n')
+                        if [ "$_dp" != "en-US" ] || [ "$_dd" != "en-US" ] || [ "$_ds" != "en-US" ]; then
+                            pin_disk_boot_locale_en_us
+                        fi
+                        log "applied ephemeral Vietnamese locale ($want_loc); disk boot locale remains en-US"
+                    else
+                        am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_RESTORE_LOCALE --es locale "$want_loc" --receiver-include-background >/dev/null 2>&1 || true
+                        sleep 3
+                        _live_now=$(live_locale_tag)
+                        case "$_live_now" in
+                            vi*|VI*)
+                                pin_disk_boot_locale_en_us
+                                log "restored Vietnamese locale ($want_loc) via legacy ACTION_RESTORE_LOCALE fallback"
+                                ;;
+                            *)
+                                settings put system system_locales "$want_loc" >/dev/null 2>&1 || true
+                                /data/adb/ksud resetprop -n -p persist.sys.locale "$want_loc" >> "$LOG_FILE" 2>&1 || true
+                                reload_mhshome
+                                log "restored Vietnamese locale ($want_loc) via resetprop + reload fallback"
+                                ;;
+                        esac
+                    fi
+                else
+                    # Standalone mode without SCR01 Utilities
+                    settings put system system_locales "$want_loc" >/dev/null 2>&1 || true
+                    /data/adb/ksud resetprop -n -p persist.sys.locale "$want_loc" >> "$LOG_FILE" 2>&1 || true
+                    reload_mhshome
+                    log "restored Vietnamese locale ($want_loc) in standalone mode"
+                fi
+            fi
             ;;
     esac
+
+    : > "$VI_ACTIVE_MARK" 2>/dev/null || true
 }
