@@ -1,5 +1,10 @@
 # SCR01 SMS Receive
 
+<p>
+  <a href="README.md"><img src="https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge" alt="English"></a>
+  <a href="README.vi.md"><img src="https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t-2f363d?style=for-the-badge" alt="Tiếng Việt"></a>
+</p>
+
 A minimal KernelSU module that brings SMS send and receive back to the SCR01, including carrier-specific runtime fixes for **VinaPhone (`45202`)** and **Viettel (`45204`)**.
 
 ## Requirements
@@ -31,8 +36,8 @@ Failures only log; the next boot retries. Every change is runtime state with per
 ## Install
 
 ```sh
-adb push scr01_sms_receive-v0.1.8.zip /data/local/tmp/
-adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.1.8.zip'"
+adb push scr01_sms_receive-v0.1.9.zip /data/local/tmp/
+adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.1.9.zip'"
 adb reboot
 ```
 

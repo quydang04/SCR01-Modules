@@ -1,5 +1,10 @@
 # SCR01 Samsung Keyboard (Full One UI 3.1) (`v1.0.0`)
 
+<p>
+  <a href="README.md"><img src="https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge" alt="English"></a>
+  <a href="README.vi.md"><img src="https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t-2f363d?style=for-the-badge" alt="Tiếng Việt"></a>
+</p>
+
 Systemless KernelSU-Next module unlocking the full native **One UI 3.1 Samsung Keyboard** (`com.samsung.android.honeyboard` `5.3.00.55`) already bundled inside **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware **`SCR01KDU1AVK2`**).
 
 Author: **`quydang04`**

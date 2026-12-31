@@ -1,4 +1,9 @@
-# SCR01 Wi-Fi 2.4GHz/5GHz Direct Switch (No Popup) (`v1.0.0`)
+# SCR01 Wi-Fi 2.4GHz/5GHz Direct Switch (No Popup) (`v1.0.2`)
+
+<p>
+  <a href="README.md"><img src="https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge" alt="English"></a>
+  <a href="README.vi.md"><img src="https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t-2f363d?style=for-the-badge" alt="Tiếng Việt"></a>
+</p>
 
 Systemless KernelSU-Next module for **Samsung Galaxy 5G Mobile Wi-Fi SCR01** (`SM-H412J`, Android 11, firmware `SCR01KDU1AVK2`).
 
