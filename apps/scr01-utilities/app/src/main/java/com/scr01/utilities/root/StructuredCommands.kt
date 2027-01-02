@@ -92,6 +92,8 @@ object StructuredCommands {
     const val DOH_FWD_CHAIN = "SCR01_DOH_FWD"
     const val DOH6_IN_CHAIN = "SCR01_DOH6_IN"
     const val DOH6_FWD_CHAIN = "SCR01_DOH6_FWD"
+    const val DOH_ACTIVE_MARK = "/dev/.scr01_doh_active"
+    const val VPN_HS_ACTIVE_MARK = "/dev/.scr01_vpn_hotspot_active"
 
     fun buildArgvList(cmdId: Int, args: Array<String>?): List<List<String>>? {
         val safeArgs = args ?: emptyArray()
@@ -244,8 +246,8 @@ object StructuredCommands {
         }
     }
 
-    private fun clearDohShellSnippet(): String =
-        "/system/bin/ip rule del pref 5104 2>/dev/null || true; " +
+    private fun clearDohShellSnippet(restoreOffload: Boolean = true): String {
+        val base = "/system/bin/ip rule del pref 5104 2>/dev/null || true; " +
             "while $IPT -w 2 -t nat -D PREROUTING -j $DOH_PRE_CHAIN 2>/dev/null; do :; done; " +
             "$IPT -w 2 -t nat -F $DOH_PRE_CHAIN 2>/dev/null || true; " +
             "$IPT -w 2 -t nat -X $DOH_PRE_CHAIN 2>/dev/null || true; " +
@@ -260,12 +262,19 @@ object StructuredCommands {
             "$IP6T -w 2 -t filter -X $DOH6_IN_CHAIN 2>/dev/null || true; " +
             "while $IP6T -w 2 -t filter -D FORWARD -j $DOH6_FWD_CHAIN 2>/dev/null; do :; done; " +
             "$IP6T -w 2 -t filter -F $DOH6_FWD_CHAIN 2>/dev/null || true; " +
-            "$IP6T -w 2 -t filter -X $DOH6_FWD_CHAIN 2>/dev/null || true"
+            "$IP6T -w 2 -t filter -X $DOH6_FWD_CHAIN 2>/dev/null || true; " +
+            "rm -f $DOH_ACTIVE_MARK 2>/dev/null || true"
+        return if (restoreOffload) {
+            base + "; if [ ! -f $VPN_HS_ACTIVE_MARK ]; then /system/bin/settings put global tether_offload_disabled 0 >/dev/null 2>&1 || true; fi"
+        } else {
+            base
+        }
+    }
 
     private fun buildDohArgv(args: Array<String>): List<List<String>>? {
         val op = args.getOrNull(0) ?: return null
         return when (op) {
-            "clear" -> listOf(listOf(BUSYBOX, "sh", "-c", "${clearDohShellSnippet()}; true"))
+            "clear" -> listOf(listOf(BUSYBOX, "sh", "-c", "${clearDohShellSnippet(restoreOffload = true)}; true"))
             "status" -> listOf(listOf(IPT, "-w", "2", "-t", "nat", "-S", DOH_PRE_CHAIN))
             "verify" -> listOf(
                 listOf(
@@ -283,53 +292,55 @@ object StructuredCommands {
                 if (portNum !in 1024..65535) return null
                 if (blockDot != "0" && blockDot != "1") return null
 
+                val dohIfaces = listOf("swlan0", "eth+", "rndis+", "usb+")
                 val sb = StringBuilder()
                 // Always clear first for idempotency (zero duplicate rules)
-                sb.append(clearDohShellSnippet()).append("; ")
+                sb.append(clearDohShellSnippet(restoreOffload = false)).append("; ")
                 // Ensure MediaTek hardware tethering offload does not bypass nat PREROUTING
                 sb.append("/system/bin/settings put global tether_offload_disabled 1 >/dev/null 2>&1 || true; ")
-                // Route local DoH replies to swlan0/rndis clients BEFORE Android's pref 12000 VPN UID rule
+                // Route local DoH replies to tethered clients BEFORE Android's pref 12000 VPN UID rule
                 sb.append("/system/bin/ip rule add iif lo lookup local_network pref 5104 && ")
-                // IPv4 NAT PREROUTING -> redirect hotspot/USB DNS (53) to local DoH proxy
+                // IPv4 NAT PREROUTING -> redirect hotspot/Ethernet/USB DNS (53) to local DoH proxy
                 sb.append("$IPT -w 2 -t nat -N $DOH_PRE_CHAIN && ")
-                sb.append("$IPT -w 2 -t nat -I PREROUTING 1 -j $DOH_PRE_CHAIN && ")
-                sb.append("$IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i swlan0 -p udp --dport 53 -j REDIRECT --to-ports $portNum && ")
-                sb.append("$IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i swlan0 -p tcp --dport 53 -j REDIRECT --to-ports $portNum && ")
-                sb.append("$IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i rndis+ -p udp --dport 53 -j REDIRECT --to-ports $portNum && ")
-                sb.append("$IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i rndis+ -p tcp --dport 53 -j REDIRECT --to-ports $portNum && ")
+                sb.append("$IPT -w 2 -t nat -I PREROUTING 1 -j $DOH_PRE_CHAIN")
+                for (iface in dohIfaces) {
+                    sb.append(" && $IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i $iface -p udp --dport 53 -j REDIRECT --to-ports $portNum")
+                    sb.append(" && $IPT -w 2 -t nat -A $DOH_PRE_CHAIN -i $iface -p tcp --dport 53 -j REDIRECT --to-ports $portNum")
+                }
                 // IPv4 filter INPUT -> allow redirected packets to reach our forwarder socket
-                sb.append("$IPT -w 2 -t filter -N $DOH_IN_CHAIN && ")
-                sb.append("$IPT -w 2 -t filter -I INPUT 1 -j $DOH_IN_CHAIN && ")
-                sb.append("$IPT -w 2 -t filter -A $DOH_IN_CHAIN -i swlan0 -p udp --dport $portNum -j ACCEPT && ")
-                sb.append("$IPT -w 2 -t filter -A $DOH_IN_CHAIN -i swlan0 -p tcp --dport $portNum -j ACCEPT && ")
-                sb.append("$IPT -w 2 -t filter -A $DOH_IN_CHAIN -i rndis+ -p udp --dport $portNum -j ACCEPT && ")
-                sb.append("$IPT -w 2 -t filter -A $DOH_IN_CHAIN -i rndis+ -p tcp --dport $portNum -j ACCEPT && ")
+                sb.append(" && $IPT -w 2 -t filter -N $DOH_IN_CHAIN && ")
+                sb.append("$IPT -w 2 -t filter -I INPUT 1 -j $DOH_IN_CHAIN")
+                for (iface in dohIfaces) {
+                    sb.append(" && $IPT -w 2 -t filter -A $DOH_IN_CHAIN -i $iface -p udp --dport $portNum -j ACCEPT")
+                    sb.append(" && $IPT -w 2 -t filter -A $DOH_IN_CHAIN -i $iface -p tcp --dport $portNum -j ACCEPT")
+                }
                 // IPv6 filter INPUT & FORWARD -> REJECT port 53 (kernel 4.14 lacks ip6tables nat)
-                sb.append("$IP6T -w 2 -t filter -N $DOH6_IN_CHAIN && ")
-                sb.append("$IP6T -w 2 -t filter -I INPUT 1 -j $DOH6_IN_CHAIN && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i swlan0 -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i swlan0 -p tcp --dport 53 -j REJECT --reject-with tcp-reset && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i rndis+ -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i rndis+ -p tcp --dport 53 -j REJECT --reject-with tcp-reset && ")
-                sb.append("$IP6T -w 2 -t filter -N $DOH6_FWD_CHAIN && ")
-                sb.append("$IP6T -w 2 -t filter -I FORWARD 1 -j $DOH6_FWD_CHAIN && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i swlan0 -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i swlan0 -p tcp --dport 53 -j REJECT --reject-with tcp-reset && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i rndis+ -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable && ")
-                sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i rndis+ -p tcp --dport 53 -j REJECT --reject-with tcp-reset")
+                sb.append(" && $IP6T -w 2 -t filter -N $DOH6_IN_CHAIN && ")
+                sb.append("$IP6T -w 2 -t filter -I INPUT 1 -j $DOH6_IN_CHAIN")
+                for (iface in dohIfaces) {
+                    sb.append(" && $IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i $iface -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable")
+                    sb.append(" && $IP6T -w 2 -t filter -A $DOH6_IN_CHAIN -i $iface -p tcp --dport 53 -j REJECT --reject-with tcp-reset")
+                }
+                sb.append(" && $IP6T -w 2 -t filter -N $DOH6_FWD_CHAIN && ")
+                sb.append("$IP6T -w 2 -t filter -I FORWARD 1 -j $DOH6_FWD_CHAIN")
+                for (iface in dohIfaces) {
+                    sb.append(" && $IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i $iface -p udp --dport 53 -j REJECT --reject-with icmp6-port-unreachable")
+                    sb.append(" && $IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i $iface -p tcp --dport 53 -j REJECT --reject-with tcp-reset")
+                }
                 if (blockDot == "1") {
                     // Block client DoT (port 853) bypass on IPv4 & IPv6 FORWARD
                     sb.append(" && $IPT -w 2 -t filter -N $DOH_FWD_CHAIN && ")
-                    sb.append("$IPT -w 2 -t filter -I FORWARD 1 -j $DOH_FWD_CHAIN && ")
-                    sb.append("$IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i swlan0 -p tcp --dport 853 -j REJECT --reject-with tcp-reset && ")
-                    sb.append("$IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i swlan0 -p udp --dport 853 -j REJECT --reject-with icmp-port-unreachable && ")
-                    sb.append("$IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i rndis+ -p tcp --dport 853 -j REJECT --reject-with tcp-reset && ")
-                    sb.append("$IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i rndis+ -p udp --dport 853 -j REJECT --reject-with icmp-port-unreachable && ")
-                    sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i swlan0 -p tcp --dport 853 -j REJECT --reject-with tcp-reset && ")
-                    sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i swlan0 -p udp --dport 853 -j REJECT --reject-with icmp6-port-unreachable && ")
-                    sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i rndis+ -p tcp --dport 853 -j REJECT --reject-with tcp-reset && ")
-                    sb.append("$IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i rndis+ -p udp --dport 853 -j REJECT --reject-with icmp6-port-unreachable")
+                    sb.append("$IPT -w 2 -t filter -I FORWARD 1 -j $DOH_FWD_CHAIN")
+                    for (iface in dohIfaces) {
+                        sb.append(" && $IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i $iface -p tcp --dport 853 -j REJECT --reject-with tcp-reset")
+                        sb.append(" && $IPT -w 2 -t filter -A $DOH_FWD_CHAIN -i $iface -p udp --dport 853 -j REJECT --reject-with icmp-port-unreachable")
+                    }
+                    for (iface in dohIfaces) {
+                        sb.append(" && $IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i $iface -p tcp --dport 853 -j REJECT --reject-with tcp-reset")
+                        sb.append(" && $IP6T -w 2 -t filter -A $DOH6_FWD_CHAIN -i $iface -p udp --dport 853 -j REJECT --reject-with icmp6-port-unreachable")
+                    }
                 }
+                sb.append(" && touch $DOH_ACTIVE_MARK && chmod 0644 $DOH_ACTIVE_MARK")
                 listOf(listOf(BUSYBOX, "sh", "-c", sb.toString()))
             }
             else -> null

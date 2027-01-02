@@ -1,3 +1,7 @@
+## v1.0.2 (2027-01-02)
+
+- Increased polling interval from `1s` to `2s` in `wait_lock_free()` and `restart_systemui()` to cut boot-time SELinux audit overhead.
+
 ## v1.0.1
 
 - Rebased `patch/SystemUI.bsdiff` onto `scr01-overview-bridge` `0.4.38` (`SystemUI.apk` SHA `9cf7faaa...`) with the Home button `BasicRune.NAVBAR_SHOOTING` fix in `NavigationBarFragment.onHomeTouch` and `prepareNavigationBarView`.

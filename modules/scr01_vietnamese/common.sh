@@ -136,8 +136,8 @@ wait_lock_free() {
         if lock_is_free "$lf"; then
             return 0
         fi
-        sleep 1
-        w=$((w + 1))
+        sleep 2
+        w=$((w + 2))
     done
     return 1
 }
@@ -378,8 +378,8 @@ reset_idmap2d() {
     # idmap2d leaves a dead Binder reference if cmd overlay is retried within 10s).
     w=0
     while [ -n "$(pidof idmap2d 2>/dev/null)" ] && [ "$w" -lt 18 ]; do
-        sleep 1
-        w=$((w + 1))
+        sleep 2
+        w=$((w + 2))
     done
     pids=$(pidof idmap2d 2>/dev/null)
     if [ -n "$pids" ]; then

@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.2.1 (2027-01-02)
+- Increased polling interval from `1s` to `2s` in `wait_lock_free()` and `reset_idmap2d()` to cut boot-time SELinux audit overhead.
+
 ## v1.2.0 (2026-12-31)
 - **Eliminated early-boot stock `MHSHome` `NumberFormatException` crashes across ALL reboots/shutdowns (Power Menu, ADB, KernelSU, battery pull, or unexpected reset)**:
   - Replaced the shutdown-only locale handoff with an **ephemeral runtime `vi-VN` + always-safe persisted `en-US` disk locale** architecture (paired with `SCR01 Utilities v1.2.3`).

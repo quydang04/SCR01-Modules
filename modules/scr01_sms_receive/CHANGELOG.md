@@ -1,3 +1,17 @@
+## 0.2.0 (2027-01-02)
+
+- Added **Hybrid IMS + CS (`CS + PS`) layer** adapted from `storevani/SmartRouterScr01-Community` (MIT):
+  - Uses Samsung OEM RIL (`isemtelephony` transaction `27`, payload `02 04 00 05 00`) wrapped in `run` (`timeout -k 1s 15s` with lock FDs `6..9` closed).
+  - Parses `domain=CS` and `domain=PS` `registrationState=`, `accessNetworkTechnology=`, `nrState=`, plus top-level `PsOnly=` and `MobileVoice=` directly from `mServiceState` (never hardcodes `gsm.network.type != LTE`, so `LTE_CA`, 5G NSA, and 3G are supported; only true 5G SA `NR`/`NR_SA` skips CS open).
+  - Handles the real SCR01KDU1AVK2 quirk where `domain=CS` already reports `registrationState=HOME` while top-level `PsOnly=true` / `MobileVoice=OUT_OF_SERVICE`: sending `CS + PS` flips `PsOnly=false` and `MobileVoice=IN_SERVICE` without dropping `rmnet0` or 5G NSA.
+  - Added battery-optimized `watch_cs_domain` background daemon (own lock FD `6` `.scr01_sms_cs_watch.lock`, fast 15s `getprop`/`pidof` poll with 90s periodic `dumpsys` when CS is open, exponential backoff 30m -> 60m -> max 6h for data-only SIMs after 3 failures, clean stop on `disable`/`remove`/`rollback_boot` and `rollback.sh`).
+- Added read-only **`action.sh`** (`0755`) for KernelSU-Next Action button showing carrier, PS/CS/tech/`PsOnly`/`MobileVoice`, `rmnet0`, IMS switches (`volte`/`smsip`), `isSmsCapable`, default SMS app, Viettel bind-mount, Surfing bypass, CS watcher status, and last 10 lines of `run.log`.
+- Added **conflicting module guard** in `customize.sh` blocking install if `scr01_sms`, `scr01_viettel_sms`, `scr01_cs_domain`, or `SCR01_SMS_Enable` is installed without `remove`.
+- **Freeze-prevention hardening** in `apply.sh`:
+  - Retries non-destructive `cmd role add-role-holder` 3x before falling back to `pm disable-user/enable`.
+  - Gracefully disables mobile data (`svc data disable`) before `kill -TERM com.android.phone` and re-enables it afterwards.
+  - Replaces `ip -4 addr show dev rmnet0` polling with lock-free `/proc/net/route` + `/proc/net/if_inet6` checks (`rmnet_has_ip()`).
+
 ## 0.1.8 (2026-12-25)
 
 - Merged upstream `27Aaron/SCR01-SMS-Receive` (`v0.2.2`) reliability and security fixes:

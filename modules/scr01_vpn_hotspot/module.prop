@@ -1,7 +1,7 @@
 id=scr01_vpn_hotspot
 name=SCR01 VPN Hotspot
-version=v1.0.2
-versionCode=102
+version=v1.1.0
+versionCode=110
 author=quydang04
-description=Chia sẻ VPN (tun0) qua Wi-Fi Hotspot (swlan0) kèm tối ưu mạng (chặn QUIC, TCP cubic, MSS 1440, tắt IPv6 swlan0). Runtime only, không chạm hệ thống.
+description=Shares any active VPN (tun*, wg*, tailscale*, ppp*, ipsec*, zt*) over Wi-Fi Hotspot (swlan0), Ethernet (eth*), and USB Tethering (rndis*/usb*) with fallback table 5120, dynamic MTU-based TCPMSS, universal /dev/tun OOM boost, per-interface toggles, WAN upstream guard, and bilingual EN/VI WebUI. Runtime-only, zero system edits.
 updateJson=https://raw.githubusercontent.com/quydang04/SCR01-Modules/main/modules/scr01_vpn_hotspot/update.json

@@ -6,3 +6,4 @@ MODDIR=${0%/*}
 # outlive apply.sh and re-insert after every Surfing chain rebuild.
 "${KSU_BUSYBOX:-/data/adb/ksu/bin/busybox}" sh "$MODDIR/apply.sh" >/dev/null 2>&1 &
 "${KSU_BUSYBOX:-/data/adb/ksu/bin/busybox}" sh -c '. "$1/common.sh"; watch_surfing_bypass' _ "$MODDIR" >/dev/null 2>&1 &
+"${KSU_BUSYBOX:-/data/adb/ksu/bin/busybox}" sh -c '. "$1/common.sh"; watch_cs_domain' _ "$MODDIR" >/dev/null 2>&1 &

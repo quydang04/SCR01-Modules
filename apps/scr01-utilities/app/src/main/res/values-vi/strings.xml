@@ -322,4 +322,18 @@
     <string name="dialog_val_unset">Chưa đặt</string>
     <string name="dialog_current_rename">Tên hiện tại: %1$s</string>
     <string name="files_compress_label">Tên tệp nén (.zip / .7z / .tar)</string>
+
+    <!-- About Dialog -->
+    <string name="menu_about">Giới thiệu</string>
+    <string name="about_version_fmt">v%1$s (bản dựng %2$d)</string>
+    <string name="about_desc">Ứng dụng tiện ích Root toàn diện cho Samsung Galaxy 5G Mobile Wi-Fi SCR01: Thông số phần cứng, SMS/IMS, Quản lý tệp Root, AdBlock DoH, Bảo vệ Pin/Nhiệt và Telegram Bot.</string>
+    <string name="about_lbl_author">Tác giả</string>
+    <string name="about_lbl_device">Thiết bị hỗ trợ</string>
+    <string name="about_lbl_package">Gói ứng dụng</string>
+    <string name="about_lbl_license">Giấy phép</string>
+    <string name="about_lbl_github">Mã nguồn</string>
+    <string name="about_credits_header">Mã nguồn mở &amp; Ghi nhận</string>
+    <string name="about_credits_body">• topjohnwu — libsu (Apache-2.0)\n• mroczis — netmonster-core (Apache-2.0)\n• Square — OkHttp (Apache-2.0)\n• Igor Pavlov — 7-Zip / lib7zz (LGPL / BSD)\n• hackintoanetwork — SCRoot &amp; KernelSU-Next\n• Earrmouth &amp; 27Aaron — SCR01 SMS Receive (MIT)\n• DUY NGUYEN — bản vá Viettel IMS smsip\n• storevani — SmartRouterScr01-Community CS+PS (MIT)\n• AndroidX &amp; Material Components (Apache-2.0)</string>
+    <string name="about_action_github">GitHub</string>
+    <string name="about_copied_github">Đã sao chép liên kết GitHub</string>
 </resources>

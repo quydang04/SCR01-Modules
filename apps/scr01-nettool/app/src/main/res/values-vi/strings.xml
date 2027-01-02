@@ -157,4 +157,19 @@
     <string name="toast_ttl_enabled">Đã bật TTL %1$d (%2$s)</string>
     <string name="toast_ttl_disabled">Đã tắt TTL (trả về 64)</string>
     <string name="toast_ttl_error">Lỗi TTL: %1$s</string>
+
+    <!-- About Dialog -->
+    <string name="menu_about">Giới thiệu</string>
+    <string name="action_close">Đóng</string>
+    <string name="about_version_fmt">v%1$s (bản dựng %2$d)</string>
+    <string name="about_desc">Công cụ đo sóng 4G/5G (SA &amp; NSA) và đổi TTL / Hop Limit 3 tầng bằng quyền Root dành cho Samsung Galaxy 5G Mobile Wi-Fi SCR01.</string>
+    <string name="about_lbl_author">Tác giả</string>
+    <string name="about_lbl_device">Thiết bị hỗ trợ</string>
+    <string name="about_lbl_package">Gói ứng dụng</string>
+    <string name="about_lbl_license">Giấy phép</string>
+    <string name="about_lbl_github">Mã nguồn</string>
+    <string name="about_credits_header">Mã nguồn mở &amp; Ghi nhận</string>
+    <string name="about_credits_body">• mroczis — netmonster-core (Apache-2.0)\n• aleksey-saenko — TTLChanger (nguồn tham khảo thiết kế)\n• hackintoanetwork — SCRoot &amp; KernelSU-Next\n• AndroidX &amp; Material Components (Apache-2.0)</string>
+    <string name="about_action_github">GitHub</string>
+    <string name="about_copied_github">Đã sao chép liên kết GitHub</string>
 </resources>

@@ -1,4 +1,4 @@
-# SCR01 SMS Receive
+# SCR01 SMS Receive (`0.2.0`)
 
 <p>
   <a href="README.md"><img src="https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge" alt="English"></a>
@@ -29,15 +29,20 @@ The stock firmware ships `config_sms_capable=false`, so the SMS role does not ex
 4. Configures an owned IMS APN for the inserted SIM (`IP` / IPv4-only for **VinaPhone `45202`**, `IPV4V6` for other carriers) and automatically migrates/reconciles it on SIM swap;
 5. For **Viettel (`45204`)**, bind-mounts `imsupdate_viettel.json` onto `/prism/etc/carriers/KDI/imsupdate.json` across `init`, `system_server`, `zygote64`, `zygote`, and `com.sec.imsservice` namespaces to add `"smsip"` to `VIETTEL VOLTE` (`Viettel_VN`) on `lte` and `wifi` while preserving `KDDI_JP`, and restarts `com.sec.imsservice` if changed. Swapping to another SIM or running `rollback.sh` cleanly unmounts it via `drop_viettel_ims()`;
 6. Enables `volte`/`smsip` IMS switches (with lazy baseline backfill if initially `unknown`) and restarts `com.android.phone` once per boot after the default `HOME` launcher is ready to refresh the receive cache;
-7. If Surfing is installed and enabled, inserts a RETURN for system UID 1000 at the head of its four local proxy/DNS chains (asserted before and after the phone restart) so IMS registration is not caught by TPROXY. A boot-time watcher keeps the rule restored across chain rebuilds and stops cleanly after Surfing is disabled/removed or after `rollback.sh` runs on that boot.
+7. If Surfing is installed and enabled, inserts a RETURN for system UID 1000 at the head of its four local proxy/DNS chains (asserted before and after the phone restart) so IMS registration is not caught by TPROXY. A boot-time watcher keeps the rule restored across chain rebuilds and stops cleanly after Surfing is disabled/removed or after `rollback.sh` runs on that boot;
+8. **Hybrid `CS + PS` domain layer**: reads `domain=CS`, `domain=PS`, `accessNetworkTechnology=`, `PsOnly=`, and `MobileVoice=` directly from `mServiceState` (never hardcodes `gsm.network.type != LTE`, so `LTE_CA`, 5G NSA, and 3G stay supported; only true 5G SA `NR`/`NR_SA` skips CS open). When CS is closed or `PsOnly=true`, sends `isemtelephony` transaction `27` (`CS + PS`, wrapped with `timeout` and closed lock FDs). A battery-optimized background watcher (`watch_cs_domain`) polls `getprop`/`pidof` every 15s and only runs `dumpsys telephony.registry` every 90s while CS is open, with exponential backoff (30m → 60m → max 6h) for data-only SIMs.
+
+Tap **Action** in KernelSU-Next (or run `action.sh`) for a read-only snapshot of carrier, PS/CS/tech, `rmnet0`, IMS switches, `isSmsCapable`, default SMS app, Viettel bind-mount, Surfing bypass, CS watcher status, and the last 10 lines of `run.log`.
+
+Installing is blocked if another SMS module (`scr01_sms`, `scr01_viettel_sms`, `scr01_cs_domain`, or `SCR01_SMS_Enable`) is already installed without `remove`.
 
 Failures only log; the next boot retries. Every change is runtime state with per-item journaling, no partition is modified, and `rollback.sh` restores everything. The only visible side effect is the system accent color switching to Cinnamon.
 
 ## Install
 
 ```sh
-adb push scr01_sms_receive-v0.1.9.zip /data/local/tmp/
-adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.1.9.zip'"
+adb push scr01_sms_receive-v0.2.0.zip /data/local/tmp/
+adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.2.0.zip'"
 adb reboot
 ```
 
@@ -80,6 +85,7 @@ To type an uppercase Q on the default 9-key IME: tap the globe icon at the botto
 - Maintained for Vietnam carriers & **SCR01 Utilities** integration by **quydang04** ([quydang04/SCR01-Modules](https://github.com/quydang04/SCR01-Modules))
 - Original SCR01 SMS module by **Earrmouth** (https://github.com/earrmouth) and hardened upstream fixes by **Aaron** ([27Aaron/SCR01-SMS-Receive](https://github.com/27Aaron/SCR01-SMS-Receive), `v0.2.2`)
 - Viettel `45204` `imsupdate.json` `smsip` fix adapted from **DUY NGUYEN** (`SCR01-SMS-Vietnam`)
+- Hybrid `CS + PS` OEM RIL technique (`isemtelephony` transaction `27`) adapted from **storevani** ([storevani/SmartRouterScr01-Community](https://github.com/storevani/SmartRouterScr01-Community), MIT license)
 - Fossify Messages: <https://github.com/FossifyOrg/Messages> (GPL-3.0, distributed from the official releases)
 - Root environment: [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next, provided by the device; this module contains no root components of its own.
 - The overlay candidate derives from this firmware's own theme overlay with only `bool/config_sms_capable=true` added; all other rights remain with their respective owners.

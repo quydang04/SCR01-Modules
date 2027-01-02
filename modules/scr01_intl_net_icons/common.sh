@@ -80,8 +80,8 @@ wait_lock_free() {
         if ( exec 8< "$lf" && "$FLOCK" -n 8 ) 2>/dev/null; then
             return 0
         fi
-        sleep 1
-        w=$((w + 1))
+        sleep 2
+        w=$((w + 2))
     done
     return 1
 }
@@ -102,8 +102,8 @@ restart_systemui() {
             printf '%s\n' "$new_pid"
             return 0
         fi
-        sleep 1
-        w=$((w + 1))
+        sleep 2
+        w=$((w + 2))
     done
     return 1
 }

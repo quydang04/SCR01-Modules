@@ -1,4 +1,4 @@
-# SCR01 Vietnamese Language Pack (`v1.2.0`)
+# SCR01 Vietnamese Language Pack (`v1.2.1`)
 
 <p>
   <a href="README.md"><img src="https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge" alt="English"></a>
@@ -34,7 +34,7 @@ Author: **`quydang04`**
 
 ## Usage
 
-1. Install `scr01_vietnamese-v1.2.0.zip` in **KernelSU-Next → Modules → Install** and reboot.
+1. Install `scr01_vietnamese-v1.2.1.zip` in **KernelSU-Next → Modules → Install** and reboot.
 2. Open **Settings → System settings → Language** and select **Tiếng Việt**, then save.
 
 ## Manual Commands (as root)

@@ -69,6 +69,7 @@ class DohProxyServer {
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<ByteArray?>>()
 
     @Volatile private var running = false
+    @Volatile private var rulesApplied = false
     @Volatile private var activeUrl = DohPreset.ADGUARD.fixedUrl!!
     @Volatile private var activeBlockDot = true
     @Volatile private var lastError: String? = null
@@ -219,10 +220,21 @@ class DohProxyServer {
         return true
     }
 
-    fun stopAndClearRules() {
-        // 1. Clear iptables & pref 5104 FIRST so clients are never sent to a closed socket
+    fun stopAndClearRules(clearOnlyIfApplied: Boolean = false) {
+        // 1. Clear iptables & pref 5104 FIRST so clients are never sent to a closed socket.
+        // When clearOnlyIfApplied is true and DoH was never active in this session or via marker,
+        // skip shelling out to ip/iptables to avoid boot-time rtnl_lock contention.
         if (RootBridge.isConnected()) {
-            RootBridge.exec(StructuredCommands.CMD_DOH_IPTABLES, arrayOf("clear"), 6000)
+            val shouldClear = if (!clearOnlyIfApplied || rulesApplied) {
+                true
+            } else {
+                runCatching { RootBridge.api?.statEntry(StructuredCommands.DOH_ACTIVE_MARK) != null }
+                    .getOrDefault(true)
+            }
+            if (shouldClear) {
+                RootBridge.exec(StructuredCommands.CMD_DOH_IPTABLES, arrayOf("clear"), 6000)
+            }
+            rulesApplied = false
         }
         // 2. Close sockets & cancel loops
         running = false
@@ -254,7 +266,9 @@ class DohProxyServer {
             arrayOf("apply", PORT.toString(), if (blockDot) "1" else "0"),
             8000
         )
-        return res?.isSuccess == true
+        val ok = res?.isSuccess == true
+        if (ok) rulesApplied = true
+        return ok
     }
 
     private suspend fun handleTcpClient(socket: Socket) {
@@ -320,7 +334,7 @@ class DohProxyServer {
         val newDeferred = CompletableDeferred<ByteArray?>()
         val existing = inFlight.putIfAbsent(q.cacheKey, newDeferred)
         if (existing != null) {
-            val coalesced = withTimeoutOrNull(4_500L) { existing.await() } ?: staleFallback
+            val coalesced = withTimeoutOrNull(6_500L) { existing.await() } ?: staleFallback
             if (coalesced != null && coalesced.size >= 12) {
                 cacheHits.incrementAndGet()
                 if (DnsWireCodec.isBlockedAnswer(coalesced)) blockedCount.incrementAndGet()
@@ -329,7 +343,7 @@ class DohProxyServer {
             return DnsWireCodec.buildServFail(query, length)
         }
 
-        var resolved: ByteArray? = null
+        var resolved: ByteArray?
         try {
             val circuitOpen = SystemClock.elapsedRealtime() < dohCircuitOpenUntilMs.get()
             val dohResp = if (circuitOpen) {
@@ -452,14 +466,14 @@ class DohProxyServer {
     companion object {
         const val PORT = 5353
         private const val MAX_CACHE_ENTRIES = 1024
-        private const val STALE_GRACE_MS = 10 * 60_000L
+        private const val STALE_GRACE_MS = 30 * 60_000L
         private const val SOCKET_BUF_BYTES = 262_144
         private const val CIRCUIT_FAIL_THRESHOLD = 3
         private const val CIRCUIT_OPEN_MS = 15_000L
-        private const val FALLBACK_UDP_TIMEOUT_MS = 1_500
-        private const val FALLBACK_TOTAL_TIMEOUT_MS = 1_800L
+        private const val FALLBACK_UDP_TIMEOUT_MS = 2_000
+        private const val FALLBACK_TOTAL_TIMEOUT_MS = 2_400L
         private val PORTAL_IPV4 = byteArrayOf(192.toByte(), 168.toByte(), 1, 1)
         private val DNS_MSG_MEDIA_TYPE = "application/dns-message".toMediaType()
-        private val FALLBACK_DNS_IPS = arrayOf("94.140.14.14", "1.1.1.1")
+        private val FALLBACK_DNS_IPS = arrayOf("94.140.14.14", "1.1.1.1", "8.8.8.8")
     }
 }

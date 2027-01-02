@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -53,6 +53,24 @@
     letter-spacing: -0.2px;
     color: var(--text);
   }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+  }
+  .lang-btn {
+    border: 1px solid var(--divider);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    border-radius: 999px;
+    padding: 6px 11px;
+    margin-right: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .lang-btn:active { background: var(--surface-press); }
   .icon-btn {
     width: 40px;
     height: 40px;
@@ -93,12 +111,14 @@
   }
   .hero-top-left {
     padding-right: 12px;
+    min-width: 0;
   }
   .hero-title {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.2px;
     color: var(--text);
+    word-break: break-word;
   }
   .hero-sub {
     margin-top: 2px;
@@ -210,7 +230,171 @@
   }
   .switch input:checked + .slider { background: var(--accent); }
   .switch input:checked + .slider::before { transform: translateX(20px); }
-  .switch input:disabled + .slider { opacity: 0.5; }
+  .switch input:disabled + .slider { opacity: 0.45; }
+
+  .vpn-picker-btn {
+    display: inline-flex;
+    align-items: center;
+    background: #232327;
+    color: var(--text);
+    border: 1px solid #333339;
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-family: inherit;
+    max-width: 150px;
+    flex-shrink: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .vpn-picker-btn:active { background: #2e2e33; }
+  .vpn-picker-btn:disabled { opacity: 0.45; }
+  .vpn-caret {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--sub);
+    line-height: 1;
+  }
+
+  /* Android 11 WebView-safe One UI Bottom Sheet (no inset / no flex gap) */
+  .sheet-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    background: #1c1c1f;
+    border-radius: 24px 24px 0 0;
+    padding: 10px 16px 20px;
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: #3f3f46;
+    margin: 0 auto 12px;
+  }
+  .sheet-title {
+    font-size: 17px;
+    font-weight: 700;
+    padding: 4px 6px 12px;
+    color: var(--text);
+  }
+  .sheet-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    padding: 13px 10px;
+    border-radius: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    margin-bottom: 4px;
+  }
+  .sheet-item:active { background: var(--surface-press); }
+  .sheet-item.selected { background: rgba(61, 139, 255, 0.12); }
+  .sheet-item-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-right: 12px;
+  }
+  .sheet-item-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .sheet-item-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sheet-item-sub {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .sheet-badge.online {
+    background: rgba(69, 196, 102, 0.16);
+    color: var(--green);
+  }
+  .sheet-badge.warn {
+    background: rgba(245, 166, 35, 0.16);
+    color: var(--warn);
+  }
+  .sheet-radio {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #52525b;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .sheet-item.selected .sheet-radio {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .sheet-item.selected .sheet-radio::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffffff;
+    top: 4px;
+    left: 4px;
+  }
+  .sheet-empty {
+    margin: 6px 4px 10px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: #141416;
+    border: 1px solid var(--divider);
+    font-size: 12.5px;
+    color: var(--sub);
+    line-height: 1.45;
+  }
+  .sheet-cancel {
+    margin-top: 10px;
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 14px;
+    background: #26262a;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .sheet-cancel:active { background: #323238; }
 
   .section {
     margin: 18px 0 8px;
@@ -243,13 +427,36 @@
     margin-right: 12px;
   }
   .row .v {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text);
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+  .iface-meta {
+    display: flex;
+    flex-direction: column;
+    padding-right: 12px;
+    min-width: 0;
+  }
+  .iface-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .iface-sub {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .iface-sub.green { color: var(--green); }
+  .iface-sub.accent { color: var(--accent); }
+  .iface-sub.warn { color: var(--warn); }
+  .iface-sub.muted { color: var(--sub); }
+
   .v.green { color: var(--green); }
   .v.accent { color: var(--accent); }
   .v.warn { color: var(--warn); }
@@ -316,21 +523,24 @@
 
   <div class="topbar">
     <h1>VPN Hotspot</h1>
-    <button id="refreshBtn" class="icon-btn" onclick="refreshAll(true)" aria-label="Làm mới">
-      <svg viewBox="0 0 24 24">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-        <polyline points="21 3 21 9 15 9"/>
-      </svg>
-    </button>
+    <div class="topbar-actions">
+      <button id="langBtn" class="lang-btn" onclick="toggleLang()">EN</button>
+      <button id="refreshBtn" class="icon-btn" onclick="refreshAll(true)" aria-label="Refresh">
+        <svg viewBox="0 0 24 24">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <div class="card hero">
     <div class="hero-top">
       <div class="hero-top-left">
-        <div class="hero-title">swlan0 → tun0</div>
-        <div class="hero-sub">Chia sẻ VPN qua Wi-Fi Hotspot</div>
+        <div id="heroTitle" class="hero-title">Wi-Fi · ETH · USB → VPN</div>
+        <div id="heroSub" class="hero-sub">Share any VPN over Wi-Fi, Ethernet &amp; USB</div>
       </div>
-      <label class="switch" aria-label="Bật tắt VPN Hotspot">
+      <label class="switch" aria-label="Toggle VPN Hotspot">
         <input id="masterSwitch" type="checkbox" onchange="onToggle(this)">
         <span class="slider"></span>
       </label>
@@ -338,99 +548,341 @@
 
     <div id="heroStatus" class="hero-status off">
       <span class="dot-bar"></span>
-      <span id="statusText" class="st-text">Đang tải...</span>
+      <span id="statusText" class="st-text">Loading...</span>
       <span id="statusMeta"></span>
     </div>
 
     <div class="metrics">
       <div class="metric">
-        <div class="m-lbl">Tải xuống</div>
+        <div id="lblRx" class="m-lbl">Download</div>
         <div id="rxVal" class="m-val green">0</div>
         <div id="rxUnit" class="m-unit">B</div>
       </div>
       <div class="metric">
-        <div class="m-lbl">Tải lên</div>
+        <div id="lblTx" class="m-lbl">Upload</div>
         <div id="txVal" class="m-val">0</div>
         <div id="txUnit" class="m-unit">B</div>
       </div>
       <div class="metric">
-        <div class="m-lbl">Chặn QUIC</div>
+        <div id="lblQuic" class="m-lbl">QUIC Block</div>
         <div id="quicVal" class="m-val">0</div>
-        <div class="m-unit">gói</div>
+        <div id="lblQuicUnit" class="m-unit">pkts</div>
       </div>
     </div>
-    <div id="updatedAt" class="updated">Đang cập nhật...</div>
+    <div id="updatedAt" class="updated">Updating...</div>
   </div>
 
-  <div class="section">Trạng thái mạng</div>
+  <div id="secIfaces" class="section">Sharing Interfaces &amp; Tuning</div>
   <div class="card">
     <div class="row">
-      <span class="k">VPN (tun0)</span>
+      <div class="iface-meta">
+        <span id="lblWifi" class="iface-title">Wi-Fi Hotspot (swlan0)</span>
+        <span id="wifiSub" class="iface-sub muted">--</span>
+      </div>
+      <label class="switch" aria-label="Wi-Fi Hotspot">
+        <input id="swWifi" type="checkbox" onchange="onSettingToggle('wifi', this)">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row">
+      <div class="iface-meta">
+        <span id="lblEth" class="iface-title">Ethernet (eth*)</span>
+        <span id="ethSub" class="iface-sub muted">--</span>
+      </div>
+      <label class="switch" aria-label="Ethernet">
+        <input id="swEth" type="checkbox" onchange="onSettingToggle('eth', this)">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row">
+      <div class="iface-meta">
+        <span id="lblUsb" class="iface-title">USB Tethering (rndis* / usb*)</span>
+        <span id="usbSub" class="iface-sub muted">--</span>
+      </div>
+      <label class="switch" aria-label="USB Tethering">
+        <input id="swUsb" type="checkbox" onchange="onSettingToggle('usb', this)">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row">
+      <div class="iface-meta">
+        <span id="lblVpnPref" class="iface-title">VPN Upstream</span>
+        <span id="vpnPrefSub" class="iface-sub muted">Auto</span>
+      </div>
+      <button id="vpnBtn" type="button" class="vpn-picker-btn" onclick="openVpnSheet()">
+        <span id="vpnBtnLabel">Auto</span><span class="vpn-caret">▾</span>
+      </button>
+    </div>
+    <div class="row">
+      <div class="iface-meta">
+        <span id="lblBoost" class="iface-title">VPN App Boost</span>
+        <span id="boostSub" class="iface-sub muted">--</span>
+      </div>
+      <label class="switch" aria-label="VPN App Boost">
+        <input id="swBoost" type="checkbox" onchange="onSettingToggle('boost', this)">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div id="secStatus" class="section">Network Status</div>
+  <div class="card">
+    <div class="row">
+      <span id="lblTun" class="k">VPN</span>
       <span id="tun0" class="v muted">--</span>
     </div>
     <div class="row">
-      <span class="k">Hotspot (swlan0)</span>
-      <span id="swlan0" class="v muted">--</span>
-    </div>
-    <div class="row">
-      <span class="k">Định tuyến</span>
+      <span id="lblRoute" class="k">Active Route</span>
       <span id="routeOk" class="v muted">--</span>
     </div>
     <div class="row">
-      <span class="k">IPv6 trên swlan0</span>
+      <span id="lblIpv6" class="k">IPv6 Guard</span>
       <span id="ipv6" class="v muted">--</span>
     </div>
     <div class="row">
-      <span class="k">TCP / MSS</span>
+      <span id="lblTcpMss" class="k">TCP / MSS</span>
       <span id="tcpMss" class="v">--</span>
     </div>
     <div class="row">
-      <span class="k">Kill-switch (rmnet0)</span>
-      <span id="killBlk" class="v muted">0 gói</span>
+      <span id="lblKill" class="k">Kill-switch (rmnet0)</span>
+      <span id="killBlk" class="v muted">0 pkts</span>
     </div>
   </div>
 
-  <div class="section">Điều khiển</div>
+  <div id="secCtrl" class="section">Controls</div>
   <div class="card">
     <button id="btnReload" class="row action-row" onclick="runAction('reload')">
       <span class="action-meta">
-        <span class="action-title accent">Nạp lại rule</span>
-        <span class="action-desc">Áp dụng lại định tuyến swlan0 → tun0 &amp; tối ưu TCP</span>
+        <span id="reloadTitle" class="action-title accent">Reload rules</span>
+        <span id="reloadDesc" class="action-desc">Re-apply multi-interface routing &amp; TCP tuning</span>
       </span>
       <span class="chev">›</span>
     </button>
     <button id="btnPower" class="row action-row" onclick="runAction('toggle')">
       <span class="action-meta">
-        <span id="powerTitle" class="action-title">Tắt VPN Hotspot</span>
-        <span id="powerDesc" class="action-desc">Trả Wi-Fi Hotspot về mạng mặc định</span>
+        <span id="powerTitle" class="action-title">Stop VPN Hotspot</span>
+        <span id="powerDesc" class="action-desc">Restore all interfaces to default routing</span>
       </span>
       <span class="chev">›</span>
     </button>
   </div>
   <div id="toast" class="toast"></div>
 
-  <div class="section">Nhật ký hoạt động</div>
+  <div id="secLog" class="section">Activity Log</div>
   <div class="card log-wrap">
-    <pre id="logBox">Đang tải...</pre>
+    <pre id="logBox">Loading...</pre>
+  </div>
+
+  <div id="vpnModal" class="sheet-backdrop" onclick="onVpnBackdropClick(event)">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vpnSheetTitle">
+      <div class="sheet-handle"></div>
+      <div id="vpnSheetTitle" class="sheet-title">Select VPN Upstream</div>
+      <div id="vpnSheetList"></div>
+      <button id="vpnSheetCancel" type="button" class="sheet-cancel" onclick="closeVpnSheet()">Cancel</button>
+    </div>
   </div>
 
 <script>
 const CTL = "/data/adb/modules/scr01_vpn_hotspot/ctl.sh";
+const I18N = {
+  en: {
+    heroIdle: "Wi-Fi · ETH · USB → VPN",
+    heroSub: "Share any VPN over Wi-Fi, Ethernet & USB",
+    loading: "Loading...",
+    updating: "Updating...",
+    updated: "Updated ",
+    running: "Running",
+    disabledMod: "Module disabled",
+    stopped: "Stopped",
+    defaultMeta: "· Default routing",
+    rx: "Download",
+    tx: "Upload",
+    quic: "QUIC Block",
+    pkts: "pkts",
+    secIfaces: "Sharing Interfaces & Tuning",
+    wifiTitle: "Wi-Fi Hotspot (swlan0)",
+    ethTitle: "Ethernet (eth*)",
+    usbTitle: "USB Tethering (rndis* / usb*)",
+    vpnPrefTitle: "VPN Upstream",
+    vpnAuto: "Auto",
+    vpnAutoSub: "Priority: tun* → wg* → tailscale* → ppp*",
+    vpnPinnedSub: "Pinned to ",
+    vpnNotFound: " (waiting)",
+    vpnSheetTitle: "Select VPN Upstream",
+    vpnOnline: "Active",
+    vpnWaiting: "Waiting",
+    vpnNoneHint: "No active VPN interface detected right now. Turn on your VPN app (e.g. Neko v2ray, WireGuard, WARP, Tailscale) to pin a specific interface.",
+    cancel: "Cancel",
+    boostTitle: "VPN App Boost",
+    boostOff: "Off (default OOM priority)",
+    boostWait: "Auto-protects active /dev/tun app",
+    viaVpn: "Via VPN",
+    directSim: "Direct SIM",
+    wanMode: "WAN mode (skipped)",
+    ifaceOff: "Off",
+    notConnected: "Disconnected",
+    waitingAdapter: "No tethered adapter",
+    secStatus: "Network Status",
+    tunLbl: "VPN",
+    routeLbl: "Active Route",
+    routeOk: "OK (via ",
+    routeWait: "Waiting",
+    routeDef: "Default",
+    ipv6Lbl: "IPv6 Guard",
+    ipv6Off: "Blocked (safe)",
+    ipv6On: "Default (on)",
+    tcpLbl: "TCP / MSS",
+    killLbl: "Kill-switch (rmnet0)",
+    secCtrl: "Controls",
+    reloadTitle: "Reload rules",
+    reloadDesc: "Re-apply multi-interface routing & TCP tuning",
+    stopTitle: "Stop VPN Hotspot",
+    stopDesc: "Stop watcher and restore default routing",
+    startTitle: "Start VPN Hotspot",
+    startDesc: "Route enabled interfaces through VPN",
+    secLog: "Activity Log",
+    noLog: "(No logs yet)",
+    working: "Applying...",
+    refreshed: "Updated",
+    reloaded: "Rules reloaded",
+    statusUpdated: "Status updated",
+    settingSaved: "Setting saved",
+    errNoApi: "KernelSU WebUI API not found",
+    errPrefix: "Error: "
+  },
+  vi: {
+    heroIdle: "Wi-Fi · ETH · USB → VPN",
+    heroSub: "Chia sẻ mọi VPN qua Wi-Fi, Ethernet & USB",
+    loading: "Đang tải...",
+    updating: "Đang cập nhật...",
+    updated: "Cập nhật ",
+    running: "Đang chạy",
+    disabledMod: "Module bị tắt",
+    stopped: "Đã tắt",
+    defaultMeta: "· Mạng mặc định",
+    rx: "Tải xuống",
+    tx: "Tải lên",
+    quic: "Chặn QUIC",
+    pkts: "gói",
+    secIfaces: "Cổng chia sẻ & Tối ưu",
+    wifiTitle: "Wi-Fi Hotspot (swlan0)",
+    ethTitle: "Ethernet (eth*)",
+    usbTitle: "USB Tethering (rndis* / usb*)",
+    vpnPrefTitle: "Nguồn VPN",
+    vpnAuto: "Tự động",
+    vpnAutoSub: "Ưu tiên: tun* → wg* → tailscale* → ppp*",
+    vpnPinnedSub: "Ghim vào ",
+    vpnNotFound: " (đang chờ)",
+    vpnSheetTitle: "Chọn nguồn VPN",
+    vpnOnline: "Đang bật",
+    vpnWaiting: "Đang chờ",
+    vpnNoneHint: "Hiện chưa phát hiện cổng VPN nào đang bật. Hãy bật app VPN (như Neko v2ray, WireGuard, WARP, Tailscale) để ghim cổng cụ thể.",
+    cancel: "Hủy",
+    boostTitle: "Chống giết app VPN",
+    boostOff: "Đã tắt (ưu tiên OOM mặc định)",
+    boostWait: "Tự bảo vệ mọi app giữ /dev/tun",
+    viaVpn: "Qua VPN",
+    directSim: "Đi thẳng SIM",
+    wanMode: "Chế độ WAN (bỏ qua)",
+    ifaceOff: "Đang tắt",
+    notConnected: "Chưa kết nối",
+    waitingAdapter: "Chưa có cổng tethering",
+    secStatus: "Trạng thái mạng",
+    tunLbl: "VPN",
+    routeLbl: "Định tuyến",
+    routeOk: "OK (qua ",
+    routeWait: "Chờ kết nối",
+    routeDef: "Mặc định",
+    ipv6Lbl: "Chặn IPv6",
+    ipv6Off: "Đã tắt (an toàn)",
+    ipv6On: "Mặc định (bật)",
+    tcpLbl: "TCP / MSS",
+    killLbl: "Kill-switch (rmnet0)",
+    secCtrl: "Điều khiển",
+    reloadTitle: "Nạp lại rule",
+    reloadDesc: "Áp dụng lại định tuyến đa cổng & tối ưu TCP",
+    stopTitle: "Tắt VPN Hotspot",
+    stopDesc: "Dừng watcher và trả các cổng về mạng gốc",
+    startTitle: "Bật VPN Hotspot",
+    startDesc: "Định tuyến các cổng đang bật qua VPN",
+    secLog: "Nhật ký hoạt động",
+    noLog: "(Chưa có nhật ký)",
+    working: "Đang xử lý...",
+    refreshed: "Đã cập nhật",
+    reloaded: "Đã nạp lại rule",
+    statusUpdated: "Đã cập nhật trạng thái",
+    settingSaved: "Đã lưu cấu hình",
+    errNoApi: "Không tìm thấy KernelSU WebUI API",
+    errPrefix: "Lỗi: "
+  }
+};
+
+let lang = "en";
+try {
+  const saved = localStorage.getItem("scr01_vpn_hs_lang");
+  if (saved === "vi" || saved === "en") lang = saved;
+  else if ((navigator.language || "").toLowerCase().indexOf("vi") === 0) lang = "vi";
+} catch (e) {}
+
 let seq = 0;
 let busy = false;
 let currentOn = false;
+let lastStatus = null;
+let lastLogText = "";
+let vpnSheetOpen = false;
+
+function t(k) {
+  return (I18N[lang] && I18N[lang][k]) ? I18N[lang][k] : (I18N.en[k] || k);
+}
+
+function applyStaticLang() {
+  document.documentElement.lang = lang;
+  document.getElementById("langBtn").textContent = lang === "vi" ? "VI" : "EN";
+  document.getElementById("heroSub").textContent = t("heroSub");
+  document.getElementById("lblRx").textContent = t("rx");
+  document.getElementById("lblTx").textContent = t("tx");
+  document.getElementById("lblQuic").textContent = t("quic");
+  document.getElementById("lblQuicUnit").textContent = t("pkts");
+  document.getElementById("secIfaces").textContent = t("secIfaces");
+  document.getElementById("lblWifi").textContent = t("wifiTitle");
+  document.getElementById("lblEth").textContent = t("ethTitle");
+  document.getElementById("lblUsb").textContent = t("usbTitle");
+  document.getElementById("lblVpnPref").textContent = t("vpnPrefTitle");
+  document.getElementById("vpnSheetTitle").textContent = t("vpnSheetTitle");
+  document.getElementById("vpnSheetCancel").textContent = t("cancel");
+  document.getElementById("lblBoost").textContent = t("boostTitle");
+  document.getElementById("secStatus").textContent = t("secStatus");
+  document.getElementById("lblRoute").textContent = t("routeLbl");
+  document.getElementById("lblIpv6").textContent = t("ipv6Lbl");
+  document.getElementById("lblTcpMss").textContent = t("tcpLbl");
+  document.getElementById("lblKill").textContent = t("killLbl");
+  document.getElementById("secCtrl").textContent = t("secCtrl");
+  document.getElementById("reloadTitle").textContent = t("reloadTitle");
+  document.getElementById("reloadDesc").textContent = t("reloadDesc");
+  document.getElementById("secLog").textContent = t("secLog");
+}
+
+function toggleLang() {
+  lang = lang === "vi" ? "en" : "vi";
+  try { localStorage.setItem("scr01_vpn_hs_lang", lang); } catch (e) {}
+  vpnSheetOpen = false;
+  document.getElementById("vpnModal").classList.remove("open");
+  applyStaticLang();
+  if (lastStatus) renderStatus(lastStatus);
+  if (!lastLogText) document.getElementById("logBox").textContent = t("noLog");
+}
 
 function ksuExec(cmd) {
   return new Promise((resolve, reject) => {
     try {
       if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
-        reject(new Error("Không tìm thấy KernelSU WebUI API"));
+        reject(new Error(t("errNoApi")));
         return;
       }
       const cb = "_cb_" + (++seq) + "_" + Date.now();
       window[cb] = (errno, stdout, stderr) => {
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
-        resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+        resolve({ errno: errno, stdout: stdout || "", stderr: stderr || "" });
       };
       window.ksu.exec(cmd, "{}", cb);
     } catch (e) {
@@ -468,7 +920,167 @@ function setToast(msg, isErr) {
   el.className = "toast" + (isErr ? " err" : "");
 }
 
+function renderIfaceSub(elId, enabled, ifaceName, ip, routed, wanList, isWifi) {
+  const el = document.getElementById(elId);
+  const hasIp = ip && ip !== "down";
+  if (wanList && wanList !== "none" && !hasIp) {
+    el.textContent = wanList + " · " + t("wanMode");
+    el.className = "iface-sub warn";
+    return;
+  }
+  if (!hasIp) {
+    el.textContent = enabled ? (isWifi ? t("ifaceOff") : t("waitingAdapter")) : t("ifaceOff");
+    el.className = "iface-sub muted";
+    return;
+  }
+  const namePrefix = (ifaceName && ifaceName !== "none") ? (ifaceName + " · ") : "";
+  if (routed) {
+    el.textContent = namePrefix + ip + " · " + t("viaVpn");
+    el.className = "iface-sub green";
+  } else {
+    el.textContent = namePrefix + ip + " · " + t("directSim");
+    el.className = "iface-sub warn";
+  }
+}
+
+function buildSheetOption(val, title, subText, badgeText, badgeCls, selected) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sheet-item" + (selected ? " selected" : "");
+  btn.onclick = () => selectVpnPref(val);
+
+  const meta = document.createElement("div");
+  meta.className = "sheet-item-meta";
+
+  const top = document.createElement("div");
+  top.className = "sheet-item-top";
+
+  const titleEl = document.createElement("span");
+  titleEl.className = "sheet-item-title";
+  titleEl.textContent = title;
+  top.appendChild(titleEl);
+
+  if (badgeText) {
+    const badge = document.createElement("span");
+    badge.className = "sheet-badge " + (badgeCls || "");
+    badge.textContent = badgeText;
+    top.appendChild(badge);
+  }
+  meta.appendChild(top);
+
+  if (subText) {
+    const subEl = document.createElement("span");
+    subEl.className = "sheet-item-sub";
+    subEl.textContent = subText;
+    meta.appendChild(subEl);
+  }
+
+  const radio = document.createElement("span");
+  radio.className = "sheet-radio";
+
+  btn.appendChild(meta);
+  btn.appendChild(radio);
+  return btn;
+}
+
+function renderVpnSheetItems() {
+  const list = document.getElementById("vpnSheetList");
+  list.innerHTML = "";
+  const s = lastStatus || {};
+  const pref = s.VPN_PREF || "auto";
+  const candCsv = s.VPN_CANDIDATES || "none";
+  const cands = (candCsv && candCsv !== "none") ? candCsv.split(",").filter(Boolean) : [];
+  const activeVpn = (s.VPN_IFACE && s.VPN_IFACE !== "none") ? s.VPN_IFACE : "";
+  const activeIp = s.VPN_IP || s.TUN0_IP || "down";
+  const activeMtu = (s.VPN_MTU && s.VPN_MTU !== "-") ? s.VPN_MTU : "";
+
+  list.appendChild(
+    buildSheetOption("auto", t("vpnAuto"), t("vpnAutoSub"), "", "", pref === "auto")
+  );
+
+  cands.forEach(iface => {
+    let subText = t("vpnOnline");
+    if (iface === activeVpn && activeIp && activeIp !== "down") {
+      subText = activeIp + (activeMtu ? (" · MTU " + activeMtu) : "");
+    }
+    list.appendChild(
+      buildSheetOption(iface, iface, subText, t("vpnOnline"), "online", pref === iface)
+    );
+  });
+
+  if (pref && pref !== "auto" && cands.indexOf(pref) === -1) {
+    list.appendChild(
+      buildSheetOption(pref, pref, t("vpnPinnedSub") + pref + t("vpnNotFound"), t("vpnWaiting"), "warn", true)
+    );
+  }
+
+  if (cands.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "sheet-empty";
+    empty.textContent = t("vpnNoneHint");
+    list.appendChild(empty);
+  }
+}
+
+function openVpnSheet() {
+  if (busy) return;
+  const btn = document.getElementById("vpnBtn");
+  if (btn.disabled) return;
+  renderVpnSheetItems();
+  vpnSheetOpen = true;
+  document.getElementById("vpnModal").classList.add("open");
+}
+
+function closeVpnSheet() {
+  vpnSheetOpen = false;
+  document.getElementById("vpnModal").classList.remove("open");
+}
+
+function onVpnBackdropClick(e) {
+  if (e && e.target && e.target.id === "vpnModal") {
+    closeVpnSheet();
+  }
+}
+
+async function selectVpnPref(val) {
+  const currentPref = (lastStatus && lastStatus.VPN_PREF) ? lastStatus.VPN_PREF : "auto";
+  closeVpnSheet();
+  if (val !== currentPref) {
+    await applySet("vpn", val);
+  }
+}
+
+function updateVpnPicker(s) {
+  const pref = s.VPN_PREF || "auto";
+  const candCsv = s.VPN_CANDIDATES || "none";
+  const cands = (candCsv && candCsv !== "none") ? candCsv.split(",").filter(Boolean) : [];
+  document.getElementById("vpnBtnLabel").textContent = (pref === "auto") ? t("vpnAuto") : pref;
+
+  const sub = document.getElementById("vpnPrefSub");
+  if (!pref || pref === "auto") {
+    sub.textContent = t("vpnAutoSub");
+    sub.className = "iface-sub muted";
+  } else if (cands.indexOf(pref) !== -1) {
+    sub.textContent = t("vpnPinnedSub") + pref;
+    sub.className = "iface-sub accent";
+  } else {
+    sub.textContent = t("vpnPinnedSub") + pref + t("vpnNotFound");
+    sub.className = "iface-sub warn";
+  }
+
+  if (vpnSheetOpen) {
+    renderVpnSheetItems();
+  }
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && vpnSheetOpen) {
+    closeVpnSheet();
+  }
+});
+
 function renderStatus(s) {
+  lastStatus = s;
   const isOn = s.ACTIVE === "1" && s.PAUSED !== "1";
   const isDisabled = s.DISABLED === "1";
   currentOn = isOn;
@@ -477,21 +1089,50 @@ function renderStatus(s) {
   sw.checked = isOn;
   sw.disabled = busy || isDisabled;
 
+  const shareWifi = s.SHARE_WIFI !== "0";
+  const shareEth = s.SHARE_ETH !== "0";
+  const shareUsb = s.SHARE_USB !== "0";
+  const vpnBoost = s.VPN_BOOST !== "0";
+  const swWifi = document.getElementById("swWifi");
+  const swEth = document.getElementById("swEth");
+  const swUsb = document.getElementById("swUsb");
+  const swBoost = document.getElementById("swBoost");
+  swWifi.checked = shareWifi;
+  swEth.checked = shareEth;
+  swUsb.checked = shareUsb;
+  swBoost.checked = vpnBoost;
+  swWifi.disabled = busy || isDisabled;
+  swEth.disabled = busy || isDisabled;
+  swUsb.disabled = busy || isDisabled;
+  swBoost.disabled = busy || isDisabled;
+  document.getElementById("vpnBtn").disabled = busy || isDisabled;
+
+  const vpnIf = (s.VPN_IFACE && s.VPN_IFACE !== "none") ? s.VPN_IFACE : "";
+  const activeList = (s.ACTIVE_IFACES && s.ACTIVE_IFACES !== "none")
+    ? s.ACTIVE_IFACES.split(",").filter(Boolean)
+    : [];
+  const heroTitle = document.getElementById("heroTitle");
+  if (activeList.length > 0 && vpnIf) {
+    heroTitle.textContent = activeList.join(" + ") + " → " + vpnIf;
+  } else {
+    heroTitle.textContent = t("heroIdle");
+  }
+
   const hs = document.getElementById("heroStatus");
   const st = document.getElementById("statusText");
   const sm = document.getElementById("statusMeta");
   if (isOn) {
     hs.className = "hero-status on";
-    st.textContent = "Đang chạy";
+    st.textContent = t("running");
     sm.textContent = "· PID " + (s.PID || "-");
   } else if (isDisabled) {
     hs.className = "hero-status err";
-    st.textContent = "Module bị tắt";
+    st.textContent = t("disabledMod");
     sm.textContent = "";
   } else {
     hs.className = "hero-status off";
-    st.textContent = "Đã tắt";
-    sm.textContent = "· Hotspot mặc định";
+    st.textContent = t("stopped");
+    sm.textContent = t("defaultMeta");
   }
 
   const rx = splitBytes(s.RX_BYTES);
@@ -502,53 +1143,80 @@ function renderStatus(s) {
   document.getElementById("txUnit").textContent = tx.u;
   document.getElementById("quicVal").textContent = s.QUIC_BLOCKED || "0";
 
-  const tun = document.getElementById("tun0");
-  const tunUp = s.TUN0_IP && s.TUN0_IP !== "down";
-  tun.textContent = tunUp ? s.TUN0_IP : "Chưa kết nối";
-  tun.className = "v " + (tunUp ? "green" : "muted");
+  renderIfaceSub("wifiSub", shareWifi, "", s.WIFI_IP || s.SWLAN0_IP, s.WIFI_ROUTED === "1", "", true);
+  renderIfaceSub("ethSub", shareEth, s.ETH_IFACES, s.ETH_IP, s.ETH_ROUTED === "1", s.ETH_WAN, false);
+  renderIfaceSub("usbSub", shareUsb, s.USB_IFACES, s.USB_IP, s.USB_ROUTED === "1", "", false);
 
-  const swl = document.getElementById("swlan0");
-  const swlUp = s.SWLAN0_IP && s.SWLAN0_IP !== "down";
-  swl.textContent = swlUp ? s.SWLAN0_IP : "Chưa bật";
-  swl.className = "v " + (swlUp ? "" : "muted");
+  updateVpnPicker(s);
+
+  const boostSub = document.getElementById("boostSub");
+  if (!vpnBoost) {
+    boostSub.textContent = t("boostOff");
+    boostSub.className = "iface-sub muted";
+  } else if (s.BOOSTED_APPS && s.BOOSTED_APPS !== "none") {
+    boostSub.textContent = s.BOOSTED_APPS;
+    boostSub.className = "iface-sub green";
+  } else {
+    boostSub.textContent = t("boostWait");
+    boostSub.className = "iface-sub muted";
+  }
+
+  document.getElementById("lblTun").textContent = vpnIf ? ("VPN (" + vpnIf + ")") : t("tunLbl");
+  const tun = document.getElementById("tun0");
+  const vpnIp = s.VPN_IP || s.TUN0_IP;
+  const vpnUp = vpnIp && vpnIp !== "down";
+  if (vpnUp) {
+    const mtuTxt = (s.VPN_MTU && s.VPN_MTU !== "-") ? (" · MTU " + s.VPN_MTU) : "";
+    tun.textContent = vpnIp + mtuTxt;
+    tun.className = "v green";
+  } else {
+    tun.textContent = t("notConnected");
+    tun.className = "v muted";
+  }
 
   const rt = document.getElementById("routeOk");
-  if (s.ROUTE_OK === "1") {
-    rt.textContent = "OK (qua tun0)";
+  if (s.ROUTE_OK === "1" && vpnIf) {
+    const tblSuffix = (s.VPN_TABLE === "5120") ? " · tbl 5120" : "";
+    rt.textContent = t("routeOk") + vpnIf + ")" + tblSuffix;
     rt.className = "v green";
   } else if (isOn) {
-    rt.textContent = "Chờ kết nối";
+    rt.textContent = t("routeWait");
     rt.className = "v warn";
   } else {
-    rt.textContent = "Mặc định";
+    rt.textContent = t("routeDef");
     rt.className = "v muted";
   }
 
   const v6 = document.getElementById("ipv6");
-  v6.textContent = s.IPV6_OFF === "1" ? "Đã tắt" : "Đang bật";
+  v6.textContent = s.IPV6_OFF === "1" ? t("ipv6Off") : t("ipv6On");
   v6.className = "v " + (s.IPV6_OFF === "1" ? "" : "muted");
 
-  document.getElementById("tcpMss").textContent = (s.TCP_CC || "-") + " · 1440";
-  document.getElementById("killBlk").textContent = (s.KILL_BLOCKED || "0") + " gói";
+  document.getElementById("tcpMss").textContent = (s.TCP_CC || "-") + " · " + (s.TCP_MSS || "1360");
+  document.getElementById("killBlk").textContent = (s.KILL_BLOCKED || "0") + " " + t("pkts");
 
   const pt = document.getElementById("powerTitle");
   const pd = document.getElementById("powerDesc");
   if (isOn) {
-    pt.textContent = "Tắt VPN Hotspot";
+    pt.textContent = t("stopTitle");
     pt.className = "action-title danger";
-    pd.textContent = "Dừng watcher và trả Hotspot về mạng gốc";
+    pd.textContent = t("stopDesc");
   } else {
-    pt.textContent = "Bật VPN Hotspot";
+    pt.textContent = t("startTitle");
     pt.className = "action-title";
-    pd.textContent = "Định tuyến toàn bộ máy khách Hotspot qua VPN";
+    pd.textContent = t("startDesc");
   }
 
-  document.getElementById("updatedAt").textContent = "Cập nhật " + nowTime();
+  document.getElementById("updatedAt").textContent = t("updated") + nowTime();
 }
 
 function setBusy(state) {
   busy = state;
   document.getElementById("masterSwitch").disabled = state;
+  document.getElementById("swWifi").disabled = state;
+  document.getElementById("swEth").disabled = state;
+  document.getElementById("swUsb").disabled = state;
+  document.getElementById("swBoost").disabled = state;
+  document.getElementById("vpnBtn").disabled = state;
   document.getElementById("btnReload").disabled = state;
   document.getElementById("btnPower").disabled = state;
 }
@@ -562,11 +1230,12 @@ async function refreshAll(manual) {
       ksuExec("sh " + CTL + " log")
     ]);
     renderStatus(parseKV(st.stdout));
-    document.getElementById("logBox").textContent = lg.stdout.trim() || "(Chưa có nhật ký)";
+    lastLogText = lg.stdout.trim();
+    document.getElementById("logBox").textContent = lastLogText || t("noLog");
     if (st.stderr && st.stderr.trim()) setToast(st.stderr.trim(), true);
-    else if (manual) setToast("Đã cập nhật", false);
+    else if (manual) setToast(t("refreshed"), false);
   } catch (e) {
-    setToast("Lỗi: " + e.message, true);
+    setToast(t("errPrefix") + e.message, true);
   } finally {
     if (manual && icon) setTimeout(() => icon.classList.remove("spin"), 350);
   }
@@ -577,29 +1246,60 @@ async function onToggle(el) {
   await runAction(act);
 }
 
+async function applySet(target, val) {
+  if (busy) return;
+  setBusy(true);
+  setToast(t("working"), false);
+  try {
+    const res = await ksuExec("sh " + CTL + " set " + target + " " + val);
+    renderStatus(parseKV(res.stdout));
+    const lg = await ksuExec("sh " + CTL + " log");
+    lastLogText = lg.stdout.trim();
+    document.getElementById("logBox").textContent = lastLogText || t("noLog");
+    if (res.errno === 0) {
+      setToast(t("settingSaved"), false);
+      setTimeout(() => setToast("", false), 2200);
+    } else {
+      setToast(res.stderr || res.stdout || (t("errPrefix") + res.errno), true);
+    }
+  } catch (e) {
+    setToast(t("errPrefix") + e.message, true);
+  } finally {
+    setBusy(false);
+    if (lastStatus) renderStatus(lastStatus);
+  }
+}
+
+async function onSettingToggle(target, el) {
+  await applySet(target, el.checked ? "1" : "0");
+}
+
 async function runAction(act) {
   if (busy) return;
   setBusy(true);
-  setToast("Đang xử lý...", false);
+  setToast(t("working"), false);
   try {
     const res = await ksuExec("sh " + CTL + " " + act);
     renderStatus(parseKV(res.stdout));
     const lg = await ksuExec("sh " + CTL + " log");
-    document.getElementById("logBox").textContent = lg.stdout.trim() || "(Chưa có nhật ký)";
+    lastLogText = lg.stdout.trim();
+    document.getElementById("logBox").textContent = lastLogText || t("noLog");
     if (res.errno === 0) {
-      setToast(act === "reload" ? "Đã nạp lại rule" : "Đã cập nhật trạng thái", false);
+      setToast(act === "reload" ? t("reloaded") : t("statusUpdated"), false);
       setTimeout(() => setToast("", false), 2200);
     } else {
-      setToast(res.stderr || res.stdout || ("Lỗi " + res.errno), true);
+      setToast(res.stderr || res.stdout || (t("errPrefix") + res.errno), true);
     }
   } catch (e) {
-    setToast("Lỗi: " + e.message, true);
+    setToast(t("errPrefix") + e.message, true);
   } finally {
     setBusy(false);
     document.getElementById("masterSwitch").checked = currentOn;
+    if (lastStatus) renderStatus(lastStatus);
   }
 }
 
+applyStaticLang();
 refreshAll(false);
 setInterval(() => { if (!busy) refreshAll(false); }, 5000);
 </script>

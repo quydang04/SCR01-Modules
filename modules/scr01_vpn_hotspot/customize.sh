@@ -17,6 +17,6 @@ set_perm "$MODPATH/rollback.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
 set_perm "$MODPATH/webroot/index.html" 0 0 0644
 
-ui_print "- Installed SCR01 VPN Hotspot v1.0.0"
-ui_print "- Runtime-only swlan0 -> tun0 router (zero /system edits)"
+ui_print "- Installed SCR01 VPN Hotspot v1.1.0"
+ui_print "- Runtime-only Wi-Fi (swlan0) + Ethernet (eth*) + USB -> tun0 router"
 ui_print "- Manage via KernelSU Next -> Module -> WebUI / Action"

@@ -1,4 +1,4 @@
-# SCR01 SMS Receive
+# SCR01 SMS Receive (`0.2.0`)
 
 <p>
   <a href="README.md"><img src="https://img.shields.io/badge/Language-English-2f363d?style=for-the-badge" alt="English"></a>
@@ -29,15 +29,20 @@ Firmware gốc để `config_sms_capable=false` nên hệ thống không có SMS
 4. Tạo IMS APN riêng theo SIM đang lắp (`IP` / IPv4-only cho **VinaPhone `45202`**, `IPV4V6` cho các mạng khác) và tự động cập nhật/dọn dẹp khi đổi SIM;
 5. Với **Viettel (`45204`)**, bind-mount `imsupdate_viettel.json` đè lên `/prism/etc/carriers/KDI/imsupdate.json` trong namespace của `init`, `system_server`, `zygote64`, `zygote` và `com.sec.imsservice` để thêm `"smsip"` vào `VIETTEL VOLTE` (`Viettel_VN`) trên `lte` và `wifi` (giữ nguyên `KDDI_JP`), sau đó khởi động lại `com.sec.imsservice` nếu có thay đổi. Đổi sang SIM khác hoặc chạy `rollback.sh` sẽ tự gỡ qua `drop_viettel_ims()`;
 6. Bật switch IMS `volte`/`smsip` (có bổ sung baseline nếu ban đầu là `unknown`) và khởi động lại `com.android.phone` đúng 1 lần mỗi boot sau khi launcher `HOME` mặc định sẵn sàng để làm mới cache nhận tin;
-7. Nếu máy có cài và bật Surfing, module sẽ chèn rule RETURN cho UID 1000 ở đầu 4 chain proxy/DNS của Surfing (kiểm tra cả trước và sau khi restart phone) để việc đăng ký IMS không bị TPROXY bắt nhầm. Watcher chạy nền sẽ giữ rule này nếu chain bị dựng lại và tự dừng khi tắt/gỡ Surfing hoặc sau khi chạy `rollback.sh`.
+7. Nếu máy có cài và bật Surfing, module sẽ chèn rule RETURN cho UID 1000 ở đầu 4 chain proxy/DNS của Surfing (kiểm tra cả trước và sau khi restart phone) để việc đăng ký IMS không bị TPROXY bắt nhầm. Watcher chạy nền sẽ giữ rule này nếu chain bị dựng lại và tự dừng khi tắt/gỡ Surfing hoặc sau khi chạy `rollback.sh`;
+8. **Lớp Hybrid `CS + PS` (mở miền CS qua Samsung OEM RIL)**: đọc trực tiếp `domain=CS`, `domain=PS`, `accessNetworkTechnology=`, `PsOnly=` và `MobileVoice=` từ `mServiceState` (không lọc cứng `gsm.network.type != LTE`, hỗ trợ `LTE_CA`, 5G NSA, 3G; chỉ bỏ qua 5G SA `NR`/`NR_SA`). Khi CS đóng hoặc `PsOnly=true`, gửi lệnh `isemtelephony` transaction `27` (`CS + PS`, bọc `timeout` và đóng FD lock `6..9`). Watcher nền `watch_cs_domain` tối ưu pin (poll nhanh `getprop`/`pidof` mỗi 15s, chỉ gọi `dumpsys telephony.registry` mỗi 90s khi CS đã mở; giãn backoff 30p → 60p → tối đa 6h cho SIM chỉ data) và dừng sạch trong `rollback.sh`.
+
+- Chế độ chống treo lúc boot: thử `cmd role add-role-holder` không phá tiến trình 3 lần trước fallback `pm disable-user/enable`, tạm ngắt dữ liệu di động nhẹ nhàng (`svc data disable`) trước khi restart `com.android.phone` rồi bật lại, kiểm tra `rmnet0` không khóa qua `/proc/net/route` & `/proc/net/if_inet6`.
+- Bấm nút **Action** trong KernelSU-Next (hoặc chạy `action.sh`) để xem trạng thái chỉ-đọc: nhà mạng, `PS`/`CS`/`tech`/`PsOnly`/`MobileVoice`, `rmnet0`, `volte`/`smsip`, `isSmsCapable`, app SMS mặc định, Viettel bind-mount, Surfing bypass, CS watcher và 10 dòng cuối `run.log`.
+- `customize.sh` chặn cài nếu phát hiện module SMS xung đột (`scr01_sms`, `scr01_viettel_sms`, `scr01_cs_domain`, `SCR01_SMS_Enable`) chưa được gỡ (`remove`).
 
 Nếu gặp lỗi tạm thời, module chỉ ghi log và thử lại ở lần boot sau. Mọi thay đổi đều ở runtime có nhật ký theo từng mục, không đụng phân vùng hệ thống và có thể hoàn tác sạch bằng `rollback.sh`. Tác dụng phụ duy nhất nhìn thấy được là màu nhấn hệ thống chuyển sang Cinnamon.
 
 ## Cài đặt
 
 ```sh
-adb push scr01_sms_receive-v0.1.9.zip /data/local/tmp/
-adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.1.9.zip'"
+adb push scr01_sms_receive-v0.2.0.zip /data/local/tmp/
+adb shell "su -c 'ksud module install /data/local/tmp/scr01_sms_receive-v0.2.0.zip'"
 adb reboot
 ```
 
@@ -80,6 +85,7 @@ Mặc định máy chỉ bám 4G; làm theo các bước sau để bật 5G (g�
 - Duy trì cho nhà mạng Việt Nam & tích hợp **SCR01 Utilities** bởi **quydang04** ([quydang04/SCR01-Modules](https://github.com/quydang04/SCR01-Modules))
 - Module SMS gốc trên SCR01 của **Earrmouth** (https://github.com/earrmouth) và các bản vá ổn định từ **Aaron** ([27Aaron/SCR01-SMS-Receive](https://github.com/27Aaron/SCR01-SMS-Receive), `v0.2.2`)
 - Bản sửa `smsip` trong `imsupdate.json` cho Viettel `45204` tham khảo từ **DUY NGUYEN** (`SCR01-SMS-Vietnam`)
+- Kỹ thuật mở miền `CS + PS` qua `isemtelephony` transaction `27` tham khảo từ **storevani** ([storevani/SmartRouterScr01-Community](https://github.com/storevani/SmartRouterScr01-Community), giấy phép MIT)
 - Fossify Messages: <https://github.com/FossifyOrg/Messages> (GPL-3.0, tải từ release chính thức)
 - Môi trường root: [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next có sẵn trên máy; module không chứa thành phần root nào.
 - Overlay đi kèm được tạo từ theme overlay gốc của firmware, chỉ thêm duy nhất `bool/config_sms_capable=true`.

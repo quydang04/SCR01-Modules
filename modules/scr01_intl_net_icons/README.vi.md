@@ -1,4 +1,4 @@
-# SCR01 International 5G & 4G+ Status Icons (`v1.0.1`)
+# SCR01 International 5G & 4G+ Status Icons (`v1.0.2`)
 
 <p>
   <a href="README.md"><img src="https://img.shields.io/badge/Language-English-2f363d?style=for-the-badge" alt="English"></a>
@@ -21,7 +21,7 @@ Tác giả: **`quydang04`**
 ## Yêu cầu
 
 - Samsung SCR01 (`SM-H412J`) đúng firmware **`SCR01KDU1AVK2`**.
-- [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next đã bật **`scr01_overview_bridge` `0.4.36`** (cung cấp `scbspatch` và `SystemUI.apk` nền đã khôi phục Apps/Recents).
+- [SCRoot](https://github.com/hackintoanetwork/SCRoot) / KernelSU-Next đã bật **`scr01_overview_bridge` `0.4.38`** (cung cấp `scbspatch` và `SystemUI.apk` nền đã khôi phục Apps/Recents).
 - `/system/bin/bzip2` và `/data/adb/ksu/bin/busybox` (có sẵn trên SCRoot).
 
 ## Cơ chế hoạt động (Không chứa binary gốc)

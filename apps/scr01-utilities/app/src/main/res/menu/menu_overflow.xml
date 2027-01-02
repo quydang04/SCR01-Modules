@@ -12,4 +12,7 @@
     <item
         android:id="@+id/menu_root_info"
         android:title="@string/menu_root_info" />
+    <item
+        android:id="@+id/menu_about"
+        android:title="@string/menu_about" />
 </menu>

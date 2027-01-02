@@ -1,6 +1,8 @@
 package com.scr01.utilities
 
 import com.scr01.utilities.net.DohBootstrapDns
+import com.scr01.utilities.net.SharedHttpClients
+import com.scr01.utilities.root.StructuredCommands
 import com.scr01.utilities.tweaks.DnsWireCodec
 import com.scr01.utilities.tweaks.DohConfig
 import com.scr01.utilities.tweaks.DohPreset
@@ -114,5 +116,56 @@ class DohProxyTest {
 
         val next = DohBootstrapDns.lookup("dns.nextdns.io").map { it.hostAddress }
         assertEquals(listOf("45.90.28.0", "45.90.30.0"), next)
+    }
+
+    @Test
+    fun dohIptablesCommandsCoordinateOffloadMarkers() {
+        val applyCmd = StructuredCommands.buildArgvList(
+            StructuredCommands.CMD_DOH_IPTABLES,
+            arrayOf("apply", "5353", "1")
+        )?.single()?.joinToString(" ")
+        assertNotNull(applyCmd)
+        assertTrue(applyCmd!!.contains("touch /dev/.scr01_doh_active"))
+        assertTrue(applyCmd.contains("chmod 0644 /dev/.scr01_doh_active"))
+        assertTrue(applyCmd.contains("tether_offload_disabled 1"))
+        assertFalse(applyCmd.contains("tether_offload_disabled 0"))
+
+        val clearCmd = StructuredCommands.buildArgvList(
+            StructuredCommands.CMD_DOH_IPTABLES,
+            arrayOf("clear")
+        )?.single()?.joinToString(" ")
+        assertNotNull(clearCmd)
+        assertTrue(clearCmd!!.contains("rm -f /dev/.scr01_doh_active"))
+        assertTrue(clearCmd.contains("[ ! -f /dev/.scr01_vpn_hotspot_active ]"))
+        assertTrue(clearCmd.contains("tether_offload_disabled 0"))
+    }
+
+    @Test
+    fun dohIptablesCommandsCoverAllTetherInterfaces() {
+        val applyCmd = StructuredCommands.buildArgvList(
+            StructuredCommands.CMD_DOH_IPTABLES,
+            arrayOf("apply", "5353", "1")
+        )?.single()?.joinToString(" ")
+        assertNotNull(applyCmd)
+        val cmd = applyCmd!!
+        for (iface in listOf("swlan0", "eth+", "rndis+", "usb+")) {
+            assertTrue("Missing PREROUTING UDP 53 for $iface", cmd.contains("-A SCR01_DOH_PRE -i $iface -p udp --dport 53"))
+            assertTrue("Missing PREROUTING TCP 53 for $iface", cmd.contains("-A SCR01_DOH_PRE -i $iface -p tcp --dport 53"))
+            assertTrue("Missing INPUT UDP 5353 for $iface", cmd.contains("-A SCR01_DOH_IN -i $iface -p udp --dport 5353"))
+            assertTrue("Missing INPUT TCP 5353 for $iface", cmd.contains("-A SCR01_DOH_IN -i $iface -p tcp --dport 5353"))
+            assertTrue("Missing FORWARD DoT 853 TCP for $iface", cmd.contains("-A SCR01_DOH_FWD -i $iface -p tcp --dport 853"))
+            assertTrue("Missing FORWARD DoT 853 UDP for $iface", cmd.contains("-A SCR01_DOH_FWD -i $iface -p udp --dport 853"))
+            assertTrue("Missing IPv6 INPUT 53 for $iface", cmd.contains("-A SCR01_DOH6_IN -i $iface -p udp --dport 53"))
+            assertTrue("Missing IPv6 FORWARD 53 for $iface", cmd.contains("-A SCR01_DOH6_FWD -i $iface -p udp --dport 53"))
+            assertTrue("Missing IPv6 FORWARD DoT 853 for $iface", cmd.contains("-A SCR01_DOH6_FWD -i $iface -p tcp --dport 853"))
+        }
+    }
+
+    @Test
+    fun dohHttpClientUsesVpnFriendlyTimeouts() {
+        assertEquals(4_500, SharedHttpClients.dohClient.callTimeoutMillis)
+        assertEquals(3_000, SharedHttpClients.dohClient.connectTimeoutMillis)
+        assertEquals(3_500, SharedHttpClients.dohClient.readTimeoutMillis)
+        assertEquals(2_500, SharedHttpClients.dohClient.writeTimeoutMillis)
     }
 }

@@ -19,3 +19,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-Party & Upstream Attributions
+
+- Earrmouth (https://github.com/earrmouth) — original SCR01 SMS Receive module.
+- Aaron (https://github.com/27Aaron/SCR01-SMS-Receive) — MIT License, upstream hardening.
+- DUY NGUYEN (SCR01-SMS-Vietnam) — Viettel 45204 imsupdate.json smsip fix.
+- storevani (https://github.com/storevani/SmartRouterScr01-Community) — MIT License, CS + PS OEM RIL isemtelephony technique.

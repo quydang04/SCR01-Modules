@@ -106,8 +106,16 @@ lift_overlay || { sleep "${WAIT_TICK:-3}" 2>/dev/null || sleep 3; lift_overlay; 
 check_role
 if [ "$cur_role" != "$APP" ]; then
     role_ok() { [ "$(role 2>/dev/null)" = "$APP" ]; }
-    run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
-    if wait_for 5 1 role_ok; then
+    role_set=0
+    for _rtry in 1 2 3; do
+        run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
+        if wait_for 3 1 role_ok; then
+            role_set=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$role_set" = 1 ]; then
         put role_changed 1 && put role_app "$APP" || exit 1
         log "SMS role bootstrapped to $APP (non-destructive)"
     else
@@ -220,30 +228,52 @@ if ! phone_capable || [ "$(get phone_restart_boot)" != "$boot" ]; then
     wait_for 45 2 home_ok || log 'Launcher activity not ready before phone restart; continuing anyway'
     ensure_surfing_bypass
     pid=$(pidof com.android.phone) && [ "$(view_hash "$pid")" = "$CANDIDATE" ] || die 'Phone process missing or view mismatch'
-    put phone_restart_boot "$boot" && kill -TERM "$pid" || exit 1
+    # Lock-free procfs checks (shared rmnet_has_ip from common.sh) avoid rtnl_lock during rmnet0 bring-up
+    rmnet_is_down() {
+        ! rmnet_has_ip && [ "$(cat /sys/class/net/rmnet0/operstate 2>/dev/null)" != "up" ]
+    }
+    data_was_on=0
+    paused_data=0
+    if [ "$(run settings get global mobile_data 2>/dev/null | tr -d '\r\n')" = "1" ] &&
+       [ "$(run settings get global airplane_mode_on 2>/dev/null | tr -d '\r\n')" != "1" ]; then
+        data_was_on=1
+    fi
+    if [ "$data_was_on" = 1 ] && rmnet_has_ip; then
+        log 'Gracefully pausing mobile data before phone restart'
+        run svc data disable >/dev/null 2>&1 || true
+        wait_for 6 1 rmnet_is_down || sleep 2
+        paused_data=1
+    fi
+    put phone_restart_boot "$boot" && kill -TERM "$pid" || {
+        [ "$paused_data" = 1 ] && run svc data enable >/dev/null 2>&1 || true
+        exit 1
+    }
     phone_up() {
         np=$(pidof com.android.phone 2>/dev/null) && [ -n "$np" ] && [ "$np" != "$pid" ] &&
         [ "$(getprop gsm.sim.state)" = LOADED ] && phone_capable && resource_true
     }
-    wait_for 45 1 phone_up || die 'Phone restart recovery failed'
+    if ! wait_for 45 1 phone_up; then
+        [ "$paused_data" = 1 ] && run svc data enable >/dev/null 2>&1 || true
+        die 'Phone restart recovery failed'
+    fi
+    if [ "$paused_data" = 1 ]; then
+        sleep 2
+        run svc data enable >/dev/null 2>&1 || true
+        log 'Mobile data re-enabled after phone restart'
+    fi
     # Recover cellular data (rmnet0) automatically if modem/PDN stays wedged after phone restart
-    rmnet_has_ip() {
-        ip -4 addr show dev rmnet0 2>/dev/null | grep -q 'inet ' ||
-            ip -6 addr show dev rmnet0 scope global 2>/dev/null | grep -q 'inet6 '
-    }
-    if [ "$(run settings get global mobile_data 2>/dev/null | tr -d '\r\n')" = "1" ] &&
-       [ "$(run settings get global airplane_mode_on 2>/dev/null | tr -d '\r\n')" != "1" ]; then
-        if ! wait_for 18 1 rmnet_has_ip; then
+    if [ "$data_was_on" = 1 ]; then
+        if ! wait_for 10 2 rmnet_has_ip; then
             log 'rmnet0 has no IP after phone restart; cycling mobile data'
             run svc data disable >/dev/null 2>&1 || true
             sleep 2
             run svc data enable >/dev/null 2>&1 || true
-            if ! wait_for 15 1 rmnet_has_ip; then
+            if ! wait_for 8 2 rmnet_has_ip; then
                 log 'mobile data still wedged; cycling airplane mode 2s'
                 run cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
                 sleep 2
                 run cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
-                if wait_for 20 1 rmnet_has_ip; then
+                if wait_for 10 2 rmnet_has_ip; then
                     log 'rmnet0 recovered after airplane mode cycle'
                 else
                     log 'rmnet0 still has no IP after recovery attempts (non-fatal)'
@@ -257,7 +287,19 @@ fi
 
 resource_true && phone_capable && [ "$(role 2>/dev/null)" = "$APP" ] || die 'Final verification failed'
 ensure_surfing_bypass
+# One-shot best-effort CS + PS check (watch_cs_domain handles ongoing recovery).
+if scan_radio 2>/dev/null && ps_up && ! ps_is_5g_sa && ! cs_up; then
+    if open_cs; then
+        if wait_for 5 2 cs_scan_up; then
+            log "CS domain opened during activation (state=$CS_STATE tech=$CS_TECH voice=${MOBILE_VOICE:-unknown} ps_only=${PS_ONLY:-unknown})"
+        else
+            log "CS+PS sent during activation; waiting for watch_cs_domain"
+        fi
+    else
+        log "CS+PS request failed during activation (non-fatal; watch_cs_domain will retry)"
+    fi
+fi
 pref_ok() { [ -n "$(preferred 2>/dev/null)" ]; }
 wait_for 15 1 pref_ok || log 'Preferred data APN not visible yet (non-fatal)'
 put transaction committed && put active_boot "$boot" && sync &&
-    log "Active: capability true, role=$APP, phone pid=$(pidof com.android.phone)" || exit 1
+    log "Active: capability true, role=$APP, phone pid=$(pidof com.android.phone), CS=${CS_STATE:-unknown}(ps_only=${PS_ONLY:-unknown}), PS=${PS_STATE:-unknown}(${PS_TECH:-unknown})" || exit 1

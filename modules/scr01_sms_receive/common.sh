@@ -43,7 +43,7 @@ die() { log "$*"; exit 1; }
 fail() { printf '%s\n' "$*" >&2; return 1; }
 say() { if command -v ui_print >/dev/null 2>&1; then ui_print "$*"; else printf '%s\n' "$*"; fi; }
 module_on() { [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; }
-run() { timeout -k 1s 15s "$@" 7>&- 8>&- 9>&-; }
+run() { timeout -k 1s 15s "$@" 6>&- 7>&- 8>&- 9>&-; }
 need_tools() {
     for t in nsenter sha256sum timeout getprop id cmd pm dumpsys content pidof readlink ls awk grep sync mount umount flock chcon chmod rm mkdir; do
         command -v "$t" >/dev/null 2>&1 || { fail "Missing tool: $t"; return 1; }
@@ -105,7 +105,157 @@ resolve_target_app() {
 }
 APP=$(resolve_target_app)
 
-# Samsung Android 11 dumpsys role parsing (BusyBox ASH_STANDALONE-safe).
+uptime_s() {
+    IFS=' .' read -r u_sec _ < "$PROC/uptime" 2>/dev/null || u_sec=0
+    printf '%s\n' "${u_sec:-0}"
+}
+rmnet_has_ip() {
+    awk '$1=="rmnet0"{f=1; exit} END{exit !f}' "$PROC/net/route" 2>/dev/null ||
+        awk '$6=="rmnet0" && $4=="00"{f=1; exit} END{exit !f}' "$PROC/net/if_inet6" 2>/dev/null
+}
+
+# Hybrid CS + PS radio helpers (isemtelephony transaction 27 adapted from
+# storevani/SmartRouterScr01-Community, MIT).
+radio_up() { [ "$1" = HOME ] || [ "$1" = ROAMING ]; }
+parse_reg_domain() {
+    _dom=$1
+    _seg=${RADIO_LINE#*domain=$_dom transportType=WWAN }
+    if [ "$_seg" = "$RADIO_LINE" ]; then
+        _reg_state=; _reg_tech=; _reg_nr=
+        return 1
+    fi
+    _seg=${_seg%%NetworkRegistrationInfo\{*}
+    _tmp=${_seg#*registrationState=}
+    [ "$_tmp" = "$_seg" ] && _reg_state= || _reg_state=${_tmp%%[!A-Z_]*}
+    _tmp=${_seg#*accessNetworkTechnology=}
+    [ "$_tmp" = "$_seg" ] && _reg_tech= || _reg_tech=${_tmp%%[!A-Z0-9_]*}
+    _tmp=${_seg#*nrState=}
+    [ "$_tmp" = "$_seg" ] && _reg_nr= || _reg_nr=${_tmp%%[!A-Z_]*}
+    return 0
+}
+scan_radio() {
+    CS_STATE=; CS_TECH=; PS_STATE=; PS_TECH=; PS_NR=; PS_ONLY=; MOBILE_VOICE=
+    RADIO_LINE=$(run dumpsys telephony.registry 2>/dev/null | grep -m1 'mServiceState=') || return 1
+    [ -n "$RADIO_LINE" ] || return 1
+    _tmp=${RADIO_LINE#*PsOnly=}
+    [ "$_tmp" = "$RADIO_LINE" ] && PS_ONLY= || PS_ONLY=${_tmp%%[!a-z]*}
+    _tmp=${RADIO_LINE#*MobileVoice=}
+    [ "$_tmp" = "$RADIO_LINE" ] && MOBILE_VOICE= || MOBILE_VOICE=${_tmp%%[!A-Z_]*}
+    if parse_reg_domain CS; then CS_STATE=$_reg_state; CS_TECH=$_reg_tech; fi
+    if parse_reg_domain PS; then PS_STATE=$_reg_state; PS_TECH=$_reg_tech; PS_NR=$_reg_nr; fi
+    return 0
+}
+cs_up() {
+    radio_up "${CS_STATE:-}" && [ "${PS_ONLY:-false}" != true ]
+}
+ps_up() { radio_up "${PS_STATE:-}"; }
+# Only skip CS open on true 5G SA (NR / NR_SA); allow LTE, LTE_CA, 5G NSA (LTE+nrState=CONNECTED), 3G.
+ps_is_5g_sa() {
+    case "${PS_TECH:-}" in
+        NR|NR_SA) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+sim_sub_id() {
+    run content query --uri content://telephony/siminfo --projection _id:sim_id --where 'sim_id=0' 2>/dev/null |
+        awk '{ if (match($0, /_id=[0-9]+/)) { print substr($0, RSTART+4, RLENGTH-4); exit } }'
+}
+open_cs() {
+    sub=$(sim_sub_id)
+    case "$sub" in ''|*[!0-9]*) return 1;; esac
+    out=$(run su 1000 -c "service call isemtelephony 27 i32 $sub i32 5 i32 83887106 i32 0 i32 256" 2>&1) || return 1
+    printf '%s\n' "$out" | grep -Eq '0x00000000:[[:space:]]+00000000[[:space:]]+[0-7][0-9a-fA-F]{7}([[:space:]]|$)'
+}
+cs_scan_up() { scan_radio && cs_up; }
+watch_cs_domain() {
+    firmware_guard && need_tools && exec 6> "$ROOT/data/adb/.scr01_sms_cs_watch.lock" && flock -n 6 && wb=$(boot_id) || return 0
+    mkdir -m 0700 "$STATE" 2>/dev/null
+    printf '%s\n' "$$" > "$STATE/cs_watch.pid"
+    trap 'if [ "$(get cs_watch.pid)" = "$$" ]; then rm -f "$STATE/cs_watch.pid"; fi; log "CS domain watch stopped"; exit 0' TERM INT
+    # Wait for boot completion and initial apply.sh convergence on this boot.
+    while module_on && [ "$(get rollback_boot)" != "$wb" ]; do
+        [ "$(getprop sys.boot_completed)" = 1 ] && [ "$(get active_boot)" = "$wb" ] && break
+        sleep 5
+    done
+    fast_tick=${CS_FAST_POLL_SEC:-15}
+    deep_interval=${CS_DEEP_POLL_SEC:-90}
+    key=; was=; closed=0; fails=0; next=0; last_scan=0
+    while module_on && [ "$(get rollback_boot)" != "$wb" ]; do
+        now=$(uptime_s)
+        sim_state=$(getprop gsm.sim.state)
+        sim=$(getprop gsm.sim.operator.numeric)
+        phone_pid=$(pidof com.android.phone 2>/dev/null || true)
+        cur_key="$sim_state:$sim:$phone_pid"
+        if [ "$cur_key" != "$key" ]; then
+            key=$cur_key
+            was=; closed=0; fails=0; next=0; last_scan=0
+        fi
+        case "$sim_state:$sim" in
+            LOADED:[0-9][0-9][0-9][0-9][0-9]|LOADED:[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *)
+                was=; closed=0
+                sleep "$fast_tick"
+                continue
+                ;;
+        esac
+        # Battery-friendly polling: when CS is already open and key is unchanged,
+        # only run dumpsys telephony.registry every deep_interval seconds.
+        if [ "$was" = open ] && [ $((now - last_scan)) -lt "$deep_interval" ]; then
+            sleep "$fast_tick"
+            continue
+        fi
+        if scan_radio; then
+            last_scan=$now
+            if ! ps_up; then
+                closed=0
+            elif ps_is_5g_sa; then
+                closed=0
+                if [ "$was" != sa ]; then
+                    log "PS on 5G SA (tech=$PS_TECH sim=$sim); skipping CS open"
+                    was=sa
+                fi
+            elif cs_up; then
+                if [ "$was" != open ]; then
+                    log "CS domain open (state=$CS_STATE tech=$CS_TECH voice=${MOBILE_VOICE:-unknown} ps_only=${PS_ONLY:-unknown} sim=$sim)"
+                fi
+                was=open; closed=0; fails=0; next=0
+            else
+                was=
+                closed=$((closed + 1))
+                if [ "$closed" -ge 2 ] && [ "$now" -ge "$next" ]; then
+                    if open_cs; then
+                        log "CS domain closed (state=${CS_STATE:-unknown} voice=${MOBILE_VOICE:-unknown} ps_only=${PS_ONLY:-unknown}); sent CS+PS (sim=$sim)"
+                    else
+                        log "CS+PS OEM RIL request rejected (sim=$sim)"
+                    fi
+                    if wait_for 10 2 cs_scan_up; then
+                        log "CS domain opened (state=$CS_STATE tech=$CS_TECH voice=${MOBILE_VOICE:-unknown} ps_only=${PS_ONLY:-unknown} sim=$sim)"
+                        was=open; fails=0; next=0; last_scan=$(uptime_s)
+                    else
+                        fails=$((fails + 1))
+                        wait_s=30
+                        if [ "$fails" -ge 3 ]; then
+                            wait_s=1800
+                            _i=3
+                            while [ "$_i" -lt "$fails" ] && [ "$wait_s" -lt 21600 ]; do
+                                wait_s=$((wait_s * 2))
+                                _i=$((_i + 1))
+                            done
+                            log "CS domain still closed after $fails attempts (sim=$sim); next retry in $((wait_s / 60))m"
+                        fi
+                        next=$(($(uptime_s) + wait_s))
+                    fi
+                    closed=0
+                fi
+            fi
+        fi
+        sleep "$fast_tick"
+    done
+    if [ "$(get cs_watch.pid)" = "$$" ]; then
+        rm -f "$STATE/cs_watch.pid"
+    fi
+    log 'CS domain watch stopped'
+}
 # Absent role or empty/braced holders both count as null; any foreign holder
 # exits 2 while dumpsys/parse failures exit 1.
 role() {
@@ -195,7 +345,7 @@ lift_overlay() {
         case "$(view_hash "$pid")" in
             "$CANDIDATE") ;;
             "$ORIGINAL")
-                nsenter -t "$pid" -m -- mount -o bind "$PAYLOAD" "$TARGET" 7>&- 8>&- 9>&- &&
+                nsenter -t "$pid" -m -- mount -o bind "$PAYLOAD" "$TARGET" 6>&- 7>&- 8>&- 9>&- &&
                 [ "$(view_hash "$pid")" = "$CANDIDATE" ] || return 1
                 changed=1
                 ;;
@@ -256,7 +406,7 @@ apply_viettel_ims() {
         [ -n "$v_id" ] && case " $v_seen " in *" $v_id "*) continue;; esac
         if [ "$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET")" != "$v_want" ]; then
             put viettel_ims_bound 1 || return 1
-            nsenter -t "$v_pid" -m -- mount -o bind "$VIETTEL_IMS_JSON" "$VIETTEL_IMS_TARGET" 7>&- 8>&- 9>&- || return 1
+            nsenter -t "$v_pid" -m -- mount -o bind "$VIETTEL_IMS_JSON" "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- || return 1
             [ "$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET")" = "$v_want" ] || return 1
             v_changed=1
         fi
@@ -313,7 +463,7 @@ drop_viettel_ims() {
         if [ -n "$v_want" ]; then
             v_h=$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET" 2>/dev/null || true)
             while [ "$v_h" = "$v_want" ] && [ "$v_n" -lt 4 ]; do
-                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 7>&- 8>&- 9>&- 2>/dev/null || break
+                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
                 v_unmounted=1
                 [ -d "$PROC/$v_pid" ] || continue 2
                 v_h=$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET" 2>/dev/null || true)
@@ -323,7 +473,7 @@ drop_viettel_ims() {
             [ -n "$v_h" ] && [ "$v_h" != "$v_want" ] && v_done="$v_done $v_id"
         else
             while awk -v t="$VIETTEL_IMS_TARGET" '{if($5==t) found=1} END{exit !found}' "$PROC/$v_pid/mountinfo" 2>/dev/null && [ "$v_n" -lt 4 ]; do
-                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 7>&- 8>&- 9>&- 2>/dev/null || break
+                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
                 v_unmounted=1
                 [ -d "$PROC/$v_pid" ] || continue 2
                 v_n=$((v_n + 1))
@@ -439,7 +589,7 @@ ensure_fossify() {
     ("${KSU_BUSYBOX:-$ROOT/data/adb/ksu/bin/busybox}" wget -q -O "$staged" "$FOSSIFY_URL" 2>/dev/null || wget -q -O "$staged" "$FOSSIFY_URL" 2>/dev/null) &&
         [ -f "$staged" ] && [ ! -L "$staged" ] || { rm -f "$staged"; say 'Download failed; install Fossify Messages manually and reboot'; return 1; }
     [ "$(hash "$staged")" = "$FOSSIFY_SHA" ] || { rm -f "$staged"; say 'Downloaded Fossify APK hash mismatch'; return 1; }
-    out=$(timeout -k 5s 180s pm install -r --user 0 "$staged" 7>&- 8>&- 9>&- 2>&1)
+    out=$(timeout -k 5s 180s pm install -r --user 0 "$staged" 6>&- 7>&- 8>&- 9>&- 2>&1)
     rc=$?
     rm -f "$staged"
     [ "$rc" = 0 ] && apk=$(pkg_apk "$APP") && case "$out" in *Success*) true;; *) false;; esac && [ "$(hash "$apk")" = "$FOSSIFY_SHA" ] && {

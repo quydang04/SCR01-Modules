@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.scr01.nettool.databinding.ActivityMainBinding
+import com.scr01.nettool.databinding.DialogAboutBinding
 import com.scr01.nettool.databinding.DialogTagVendorBinding
 import com.scr01.nettool.service.TtlUiState
 import com.scr01.nettool.signal.CellVendorDb
@@ -189,6 +190,10 @@ class MainActivity : AppCompatActivity() {
                         showRootDialog()
                         true
                     }
+                    R.id.menu_about -> {
+                        showAboutDialog()
+                        true
+                    }
                     else -> false
                 }
             }
@@ -203,6 +208,42 @@ class MainActivity : AppCompatActivity() {
             .setMessage(if (hasRoot) R.string.root_dialog_ok_body else R.string.root_dialog_body)
             .setPositiveButton(R.string.action_ok, null)
             .show()
+    }
+
+    private fun showAboutDialog() {
+        val aboutBinding = DialogAboutBinding.inflate(layoutInflater)
+        aboutBinding.tvAboutVersion.text = getString(
+            R.string.about_version_fmt,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE
+        )
+        aboutBinding.tvAboutPackage.text = BuildConfig.APPLICATION_ID
+        aboutBinding.rowAboutGithub.setOnClickListener { openGitHubRepo() }
+        aboutBinding.rowAboutGithub.setOnLongClickListener {
+            copyGitHubUrl()
+            true
+        }
+        AlertDialog.Builder(this)
+            .setView(aboutBinding.root)
+            .setNeutralButton(R.string.about_action_github) { _, _ -> openGitHubRepo() }
+            .setPositiveButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun openGitHubRepo() {
+        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_REPO_URL))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            startActivity(viewIntent)
+        }.onFailure {
+            copyGitHubUrl()
+        }
+    }
+
+    private fun copyGitHubUrl() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("GitHub", GITHUB_REPO_URL))
+        Toast.makeText(this, getString(R.string.about_copied_github), Toast.LENGTH_SHORT).show()
     }
 
     private fun setupBottomNav() {
@@ -843,5 +884,6 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_TAB = "open_tab"
         const val TAB_VALUE_SIGNAL = "signal"
         const val TAB_VALUE_TTL = "ttl"
+        private const val GITHUB_REPO_URL = "https://github.com/quydang04/SCR01-Modules"
     }
 }

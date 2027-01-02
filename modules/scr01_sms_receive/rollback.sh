@@ -57,7 +57,7 @@ for item in $(ls -ld "$PROC"/[0-9]*/ns/mnt 2>/dev/null | awk -v t="$TARGET" -v p
     h=$(view_hash "$pid" 2>/dev/null || true)
     n=0
     while [ "$h" = "$CANDIDATE" ] && [ "$n" -lt 4 ]; do
-        nsenter -t "$pid" -m -- umount -l "$TARGET" 7>&- 8>&- 9>&- 2>/dev/null || break
+        nsenter -t "$pid" -m -- umount -l "$TARGET" 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
         [ -d "$PROC/$pid" ] || continue 2
         h=$(view_hash "$pid" 2>/dev/null || true)
         n=$((n + 1))
@@ -128,6 +128,21 @@ drop_viettel_ims || errors=1
 
 rb=$(boot_id 2>/dev/null || true)
 [ -n "$rb" ] && put rollback_boot "$rb"
+cs_pid=$(get cs_watch.pid)
+case "$cs_pid" in
+    ''|*[!0-9]*) ;;
+    *)
+        if [ -r "$PROC/$cs_pid/cmdline" ] && tr '\0' ' ' < "$PROC/$cs_pid/cmdline" 2>/dev/null | grep -q 'watch_cs_domain'; then
+            kill -TERM "$cs_pid" 2>/dev/null || true
+            _w=0
+            while [ -d "$PROC/$cs_pid" ] && [ "$_w" -lt 6 ]; do
+                sleep 0.5 2>/dev/null || sleep 1
+                _w=$((_w + 1))
+            done
+        fi
+        rm -f "$STATE/cs_watch.pid"
+        ;;
+esac
 drop_surfing_bypass
 if [ "$errors" = 0 ]; then
     rm -f "$STATE/installed" "$STATE/active_boot" "$STATE/phone_restart_boot" &&

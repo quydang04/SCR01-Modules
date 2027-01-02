@@ -51,13 +51,41 @@ class GuardForegroundService : Service() {
 
     private var batteryReceiverRegistered = false
     private var networkCallbackRegistered = false
+    private var softApReceiverRegistered = false
     private var systemEventReceiverRegistered = false
     private var safetyTimerJob: Job? = null
     private var dohWatchdogJob: Job? = null
+    private var softApReapplyJob: Job? = null
     private var lastVpnTransport: Boolean? = null
     private var lastEvalMs = 0L
     private var lastAcOnline = false
     private var lowBattAlerted = false
+
+    private val softApReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_WIFI_AP_STATE_CHANGED) return
+            val state = intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1)
+            if (state == WIFI_AP_STATE_ENABLED) {
+                // Hotspot restarted or switched 2.4GHz <-> 5GHz: verify & re-apply DoH rules promptly
+                softApReapplyJob?.cancel()
+                softApReapplyJob = scope.launch {
+                    delay(1_500L)
+                    if (!DohAdblockController.isEnabledFast(this@GuardForegroundService)) return@launch
+                    if (!RootBridge.isConnected()) return@launch
+                    if (dohServer.isHealthy()) {
+                        val verify = RootBridge.exec(
+                            StructuredCommands.CMD_DOH_IPTABLES,
+                            arrayOf("verify"),
+                            4_000
+                        )
+                        if (verify?.isSuccess != true) {
+                            dohServer.ensureIptablesApplied()
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private val systemEventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -126,7 +154,7 @@ class GuardForegroundService : Service() {
 
         if (!needCharge && !needDoh) {
             scope.launch {
-                dohServer.stopAndClearRules()
+                dohServer.stopAndClearRules(clearOnlyIfApplied = true)
                 stopSelf()
             }
             return START_NOT_STICKY
@@ -149,9 +177,13 @@ class GuardForegroundService : Service() {
         // 2. Sync Local DoH AdBlock Forwarder
         if (needDoh) {
             registerNetworkCallbackIfNeeded()
+            registerSoftApReceiverIfNeeded()
             startDohWatchdogIfNeeded()
         } else {
             unregisterNetworkCallbackIfNeeded()
+            unregisterSoftApReceiverIfNeeded()
+            softApReapplyJob?.cancel()
+            softApReapplyJob = null
             stopDohWatchdog()
         }
         scope.launch {
@@ -165,7 +197,7 @@ class GuardForegroundService : Service() {
                     updateNotification(needCharge, true, "Error: $err")
                 }
             } else {
-                dohServer.stopAndClearRules()
+                dohServer.stopAndClearRules(clearOnlyIfApplied = true)
             }
         }
 
@@ -289,6 +321,20 @@ class GuardForegroundService : Service() {
         networkCallbackRegistered = false
     }
 
+    private fun registerSoftApReceiverIfNeeded() {
+        if (softApReceiverRegistered) return
+        runCatching {
+            registerReceiver(softApReceiver, IntentFilter(ACTION_WIFI_AP_STATE_CHANGED))
+            softApReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterSoftApReceiverIfNeeded() {
+        if (!softApReceiverRegistered) return
+        runCatching { unregisterReceiver(softApReceiver) }
+        softApReceiverRegistered = false
+    }
+
     private fun registerSystemEventReceiverIfNeeded() {
         if (systemEventReceiverRegistered) return
         val filter = IntentFilter().apply {
@@ -313,10 +359,13 @@ class GuardForegroundService : Service() {
         unregisterSystemEventReceiverIfNeeded()
         unregisterBatteryReceiverIfNeeded()
         unregisterNetworkCallbackIfNeeded()
+        unregisterSoftApReceiverIfNeeded()
+        softApReapplyJob?.cancel()
+        softApReapplyJob = null
         stopDohWatchdog()
         safetyTimerJob?.cancel()
         // Synchronously clear iptables redirect rules before closing socket & cancelling scope
-        dohServer.stopAndClearRules()
+        dohServer.stopAndClearRules(clearOnlyIfApplied = true)
         DohAdblockController.attachServer(null)
         scope.cancel()
         super.onDestroy()
@@ -358,7 +407,10 @@ class GuardForegroundService : Service() {
         private const val MIN_EVAL_GAP_MS = 5_000L
         private const val CHARGING_TIMER_MS = 60_000L
         private const val IDLE_TIMER_MS = 5 * 60_000L
-        private const val DOH_WATCHDOG_INTERVAL_MS = 30_000L
+        private const val DOH_WATCHDOG_INTERVAL_MS = 15_000L
+        private const val ACTION_WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
+        private const val EXTRA_WIFI_AP_STATE = "wifi_state"
+        private const val WIFI_AP_STATE_ENABLED = 13
         private val running = AtomicBoolean(false)
 
         fun isRunning(): Boolean = running.get()
