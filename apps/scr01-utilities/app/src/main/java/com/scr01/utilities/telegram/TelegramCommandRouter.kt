@@ -28,6 +28,7 @@ import com.scr01.utilities.tweaks.UsbTetheringController
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 import java.net.Inet4Address
@@ -121,8 +122,8 @@ class TelegramCommandRouter(
             val vi = isVietnamese()
 
             when {
-                data.startsWith("confirm:") -> {
-                    api.answerCallback(cbId, if (vi) "⏳ Đang thực hiện…" else "⏳ Executing…")
+                data.startsWith("confirm:") -> coroutineScope {
+                    launch { runCatching { api.answerCallback(cbId, if (vi) "⏳ Đang thực hiện…" else "⏳ Executing…") } }
                     val pending = confirmStore.consume(data.removePrefix("confirm:"))
                     val text = if (pending == null) {
                         if (vi) "⌛ <i>Xác nhận đã hết hạn hoặc không hợp lệ.</i>" else "⌛ <i>Confirmation expired or invalid.</i>"
@@ -136,8 +137,8 @@ class TelegramCommandRouter(
                         else api.sendMessage(allowed, text, replyKb)
                     }
                 }
-                data.startsWith("cancel:") -> {
-                    api.answerCallback(cbId, if (vi) "Đã hủy" else "Cancelled")
+                data.startsWith("cancel:") -> coroutineScope {
+                    launch { runCatching { api.answerCallback(cbId, if (vi) "Đã hủy" else "Cancelled") } }
                     val cancelled = confirmStore.cancelAndGet(data.removePrefix("cancel:"))
                     if (cancelled?.returnTarget != null && msgId > 0) {
                         handleDashboardView(allowed, msgId, cancelled.returnTarget, vi)
@@ -147,8 +148,8 @@ class TelegramCommandRouter(
                         else api.sendMessage(allowed, text)
                     }
                 }
-                data.startsWith("dash:") -> {
-                    api.answerCallback(cbId)
+                data.startsWith("dash:") -> coroutineScope {
+                    launch { runCatching { api.answerCallback(cbId) } }
                     val target = data.removePrefix("dash:")
                     handleDashboardView(allowed, msgId, target, vi)
                 }
@@ -205,10 +206,7 @@ class TelegramCommandRouter(
             "wifi" -> buildWifiView(vi)
             "clients" -> buildClientsView(vi)
             "data" -> buildDataView(vi)
-            "hw" -> {
-                if (msgId > 0) api.editMessageText(chatId, msgId, if (vi) "⏳ <i>Đang đọc thông số phần cứng…</i>" else "⏳ <i>Reading hardware telemetry…</i>")
-                buildHwContent(vi) to TelegramApiClient.buildSubPageKeyboard("hw", vi)
-            }
+            "hw" -> buildHwContent(vi) to TelegramApiClient.buildSubPageKeyboard("hw", vi)
             "thermal" -> {
                 val extra = listOf(
                     (if (vi) "⏸ Ngắt sạc" else "⏸ Pause") to "quick:/charge off",
@@ -216,10 +214,7 @@ class TelegramCommandRouter(
                 )
                 buildThermalContent(vi) to TelegramApiClient.buildSubPageKeyboard("thermal", vi, extra)
             }
-            "net" -> {
-                if (msgId > 0) api.editMessageText(chatId, msgId, if (vi) "⏳ <i>Đang đọc mạng, IP &amp; GeoIP…</i>" else "⏳ <i>Reading network, IP &amp; GeoIP…</i>")
-                buildNetContent(vi, forceGeo = msgId > 0) to TelegramApiClient.buildSubPageKeyboard("net", vi)
-            }
+            "net" -> buildNetContent(vi, forceGeo = false) to TelegramApiClient.buildSubPageKeyboard("net", vi)
             "adblock" -> {
                 val enabled = DohAdblockController.isEnabledFast(appCtx)
                 val extra = listOf(
@@ -228,10 +223,7 @@ class TelegramCommandRouter(
                 )
                 buildAdblockContent(vi) to TelegramApiClient.buildSubPageKeyboard("adblock", vi, extra)
             }
-            "sms" -> {
-                if (msgId > 0) api.editMessageText(chatId, msgId, if (vi) "⏳ <i>Đang tải SMS…</i>" else "⏳ <i>Loading SMS…</i>")
-                buildSmsContent(vi) to TelegramApiClient.buildSubPageKeyboard("sms", vi)
-            }
+            "sms" -> buildSmsContent(vi) to TelegramApiClient.buildSubPageKeyboard("sms", vi)
             "help" -> buildHelpContent(vi) to TelegramApiClient.buildSubPageKeyboard("help", vi)
             else -> buildMenuContent(vi) to TelegramApiClient.buildMainMenuKeyboard(vi)
         }

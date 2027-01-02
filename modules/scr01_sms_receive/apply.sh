@@ -4,7 +4,7 @@
 MODDIR=${0%/*}
 . "$MODDIR/common.sh"
 module_on || exit 0
-firmware_guard && need_tools && lock || exit 1
+firmware_guard && need_tools && run_lock || exit 1
 mkdir -m 0700 "$STATE" 2>/dev/null
 chmod 0700 "$STATE" 2>/dev/null
 trim_run_log
@@ -32,6 +32,7 @@ fast_sim_ok() {
 if [ "$(get active_boot)" = "$boot" ] && [ "$(get transaction)" = committed ] && [ "$(app_enabled 2>/dev/null)" != 2 ] &&
    resource_true 2>/dev/null && phone_capable 2>/dev/null && [ "$(role 2>/dev/null)" = "$APP" ] && fast_sim_ok; then
     ensure_surfing_bypass
+    apply_rmnet_noqueue
     exit 0
 fi
 
@@ -60,6 +61,11 @@ check_role() {
 }
 wait_for 90 2 boot_ready || die 'Readiness wait failed'
 ensure_fossify || die 'Fossify Messages unavailable'
+
+# Acquire the cross-module coordination lock only for the active convergence
+# critical section (not during boot_ready or post-commit CS/pref_ok waits).
+lock || exit 1
+apply_rmnet_noqueue
 
 check_role
 cur_en=$(app_enabled) && [ "$cur_en" != 2 ] || {
@@ -100,38 +106,6 @@ fi
 
 # Capability overlay bind + idmap refresh.
 lift_overlay || { sleep "${WAIT_TICK:-3}" 2>/dev/null || sleep 3; lift_overlay; } || die 'Overlay enable or resource lookup failed'
-
-# SMS role bootstrap (try non-destructive add-role-holder first to avoid killing
-# com.scr01.utilities and causing status-bar/DoH flicker).
-check_role
-if [ "$cur_role" != "$APP" ]; then
-    role_ok() { [ "$(role 2>/dev/null)" = "$APP" ]; }
-    role_set=0
-    for _rtry in 1 2 3; do
-        run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
-        if wait_for 3 1 role_ok; then
-            role_set=1
-            break
-        fi
-        sleep 1
-    done
-    if [ "$role_set" = 1 ]; then
-        put role_changed 1 && put role_app "$APP" || exit 1
-        log "SMS role bootstrapped to $APP (non-destructive)"
-    else
-        run pm disable-user --user 0 "$APP" >/dev/null 2>&1
-        run pm enable --user 0 "$APP" >/dev/null 2>&1
-        wait_for 10 1 role_ok || {
-            run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
-            wait_for 10 1 role_ok
-        } || die 'Role bootstrap failed'
-        put role_changed 1 && put role_app "$APP" || exit 1
-        if [ "$(get enabled)" = 0 ]; then
-            run pm default-state --user 0 "$APP" >/dev/null && wait_for 5 0.4 role_ok || die 'Role lost while restoring enabled state'
-        fi
-        log "SMS role bootstrapped to $APP (fallback)"
-    fi
-fi
 
 # Best-effort Doze whitelist so Android does not throttle inbound SMS delivery.
 if ! doze_whitelisted "$APP"; then
@@ -228,67 +202,156 @@ if ! phone_capable || [ "$(get phone_restart_boot)" != "$boot" ]; then
     wait_for 45 2 home_ok || log 'Launcher activity not ready before phone restart; continuing anyway'
     ensure_surfing_bypass
     pid=$(pidof com.android.phone) && [ "$(view_hash "$pid")" = "$CANDIDATE" ] || die 'Phone process missing or view mismatch'
-    # Lock-free procfs checks (shared rmnet_has_ip from common.sh) avoid rtnl_lock during rmnet0 bring-up
-    rmnet_is_down() {
-        ! rmnet_has_ip && [ "$(cat /sys/class/net/rmnet0/operstate 2>/dev/null)" != "up" ]
-    }
+    airplane_was_on=0
+    [ "$(run settings get global airplane_mode_on 2>/dev/null | tr -d '\r\n')" = "1" ] && airplane_was_on=1
     data_was_on=0
-    paused_data=0
-    if [ "$(run settings get global mobile_data 2>/dev/null | tr -d '\r\n')" = "1" ] &&
-       [ "$(run settings get global airplane_mode_on 2>/dev/null | tr -d '\r\n')" != "1" ]; then
+    if [ "$(run settings get global mobile_data 2>/dev/null | tr -d '\r\n')" = "1" ] && [ "$airplane_was_on" = 0 ]; then
         data_was_on=1
     fi
-    if [ "$data_was_on" = 1 ] && rmnet_has_ip; then
-        log 'Gracefully pausing mobile data before phone restart'
-        run svc data disable >/dev/null 2>&1 || true
-        wait_for 6 1 rmnet_is_down || sleep 2
-        paused_data=1
+    old_rild=$(pidof rild 2>/dev/null || true)
+    radio_paused=0
+    paused_data=0
+    if [ "$airplane_was_on" = 0 ]; then
+        log 'Powering down cellular radio cleanly before phone restart'
+        if set_cell_radio_power 0; then
+            radio_paused=1
+            radio_and_rmnet_down() { all_rmnet_down && radio_is_off; }
+            wait_for 10 1 radio_and_rmnet_down || {
+                log 'Cellular radio/rmnet shutdown timed out (non-fatal); waiting 2s'
+                sleep 2
+            }
+            apply_rmnet_noqueue
+            sleep 3
+        elif [ "$data_was_on" = 1 ] && rmnet_has_ip; then
+            log 'setRadioPower unavailable; falling back to svc data disable before phone restart'
+            run svc data disable >/dev/null 2>&1 || true
+            wait_for 6 1 all_rmnet_down || sleep 2
+            paused_data=1
+        fi
     fi
     put phone_restart_boot "$boot" && kill -TERM "$pid" || {
-        [ "$paused_data" = 1 ] && run svc data enable >/dev/null 2>&1 || true
+        if [ "$radio_paused" = 1 ]; then
+            set_cell_radio_power 1 >/dev/null 2>&1 || true
+        elif [ "$paused_data" = 1 ]; then
+            run svc data enable >/dev/null 2>&1 || true
+        fi
         exit 1
     }
+    sleep 2
+    if [ -n "$old_rild" ]; then
+        rild_restarted() {
+            _rp=$(pidof rild 2>/dev/null || true)
+            [ -n "$_rp" ] && [ "$_rp" != "$old_rild" ]
+        }
+        wait_for 12 1 rild_restarted || log 'rild PID unchanged after phone restart (continuing)'
+    fi
     phone_up() {
         np=$(pidof com.android.phone 2>/dev/null) && [ -n "$np" ] && [ "$np" != "$pid" ] &&
-        [ "$(getprop gsm.sim.state)" = LOADED ] && phone_capable && resource_true
+        phone_capable && resource_true
     }
     if ! wait_for 45 1 phone_up; then
-        [ "$paused_data" = 1 ] && run svc data enable >/dev/null 2>&1 || true
+        if [ "$radio_paused" = 1 ]; then
+            set_cell_radio_power 1 >/dev/null 2>&1 || true
+        elif [ "$paused_data" = 1 ]; then
+            run svc data enable >/dev/null 2>&1 || true
+        fi
         die 'Phone restart recovery failed'
     fi
-    if [ "$paused_data" = 1 ]; then
+    if [ "$radio_paused" = 1 ]; then
+        if ! wait_for 6 1 radio_is_on; then
+            set_cell_radio_power 1 >/dev/null 2>&1 || true
+            log 'Cellular radio explicitly re-enabled after phone restart'
+            wait_for 10 1 radio_is_on || log 'Cellular radio still reporting off after explicit enable (non-fatal)'
+        fi
+    elif [ "$paused_data" = 1 ]; then
+        wait_for 10 1 radio_is_on || true
+        sim_loaded() { [ "$(getprop gsm.sim.state)" = LOADED ]; }
+        wait_for 10 1 sim_loaded || true
         sleep 2
         run svc data enable >/dev/null 2>&1 || true
         log 'Mobile data re-enabled after phone restart'
     fi
+    sim_loaded() { [ "$(getprop gsm.sim.state)" = LOADED ]; }
+    wait_for 20 1 sim_loaded || log 'SIM state not LOADED yet after phone restart (non-fatal)'
     # Recover cellular data (rmnet0) automatically if modem/PDN stays wedged after phone restart
     if [ "$data_was_on" = 1 ]; then
-        if ! wait_for 10 2 rmnet_has_ip; then
-            log 'rmnet0 has no IP after phone restart; cycling mobile data'
+        rmnet_stable=0
+        if wait_for 12 2 rmnet_has_ip; then
+            sleep 4
+            if rmnet_has_ip; then
+                sleep 4
+                rmnet_has_ip && rmnet_stable=1
+            fi
+        fi
+        if [ "$rmnet_stable" = 0 ]; then
+            log 'rmnet0 has no stable IP after phone restart; cycling mobile data'
             run svc data disable >/dev/null 2>&1 || true
             sleep 2
             run svc data enable >/dev/null 2>&1 || true
-            if ! wait_for 8 2 rmnet_has_ip; then
-                log 'mobile data still wedged; cycling airplane mode 2s'
-                run cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
-                sleep 2
-                run cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
-                if wait_for 10 2 rmnet_has_ip; then
-                    log 'rmnet0 recovered after airplane mode cycle'
+            if wait_for 8 2 rmnet_has_ip; then
+                log 'rmnet0 recovered after mobile data cycle'
+            else
+                log 'mobile data still wedged; cycling cellular radio'
+                set_cell_radio_power 0 >/dev/null 2>&1 || true
+                wait_for 6 1 all_rmnet_down || sleep 2
+                sleep 4
+                set_cell_radio_power 1 >/dev/null 2>&1 || true
+                if wait_for 12 2 rmnet_has_ip; then
+                    log 'rmnet0 recovered after cellular radio cycle'
                 else
                     log 'rmnet0 still has no IP after recovery attempts (non-fatal)'
                 fi
-            else
-                log 'rmnet0 recovered after mobile data cycle'
             fi
         fi
+        apply_rmnet_noqueue
+    fi
+fi
+
+# Bootstrap SMS role AFTER com.android.phone has reloaded config_sms_capable=true
+# so non-destructive cmd role add-role-holder succeeds without falling back to
+# pm disable-user/enable (which kills com.scr01.utilities services).
+check_role
+if [ "$cur_role" != "$APP" ]; then
+    role_ok() { [ "$(role 2>/dev/null)" = "$APP" ]; }
+    role_set=0
+    for _rtry in 1 2 3; do
+        run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
+        if wait_for 3 1 role_ok; then
+            role_set=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$role_set" = 1 ]; then
+        put role_changed 1 && put role_app "$APP" || exit 1
+        log "SMS role bootstrapped to $APP (non-destructive)"
+    else
+        run pm disable-user --user 0 "$APP" >/dev/null 2>&1
+        run pm enable --user 0 "$APP" >/dev/null 2>&1
+        wait_for 10 1 role_ok || {
+            run cmd role add-role-holder --user 0 android.app.role.SMS "$APP" >/dev/null 2>&1
+            wait_for 10 1 role_ok
+        } || die 'Role bootstrap failed'
+        put role_changed 1 && put role_app "$APP" || exit 1
+        if [ "$(get enabled)" = 0 ]; then
+            run pm default-state --user 0 "$APP" >/dev/null && wait_for 5 0.4 role_ok || die 'Role lost while restoring enabled state'
+        fi
+        log "SMS role bootstrapped to $APP (fallback)"
     fi
 fi
 
 resource_true && phone_capable && [ "$(role 2>/dev/null)" = "$APP" ] || die 'Final verification failed'
 ensure_surfing_bypass
+put transaction committed && put active_boot "$boot" && sync || exit 1
+
+# Release cross-module coordination lock before best-effort CS/pref_ok waits.
+unlock
+
 # One-shot best-effort CS + PS check (watch_cs_domain handles ongoing recovery).
-if scan_radio 2>/dev/null && ps_up && ! ps_is_5g_sa && ! cs_up; then
+if [ "${data_was_on:-0}" = 1 ] && ! rmnet_has_ip; then
+    log 'Skipping activation CS+PS request until rmnet0 stabilizes (watch_cs_domain will retry)'
+elif scan_radio 2>/dev/null && ps_up && ! ps_is_5g_sa && ! cs_up; then
+    sleep 2
     if open_cs; then
         if wait_for 5 2 cs_scan_up; then
             log "CS domain opened during activation (state=$CS_STATE tech=$CS_TECH voice=${MOBILE_VOICE:-unknown} ps_only=${PS_ONLY:-unknown})"
@@ -301,5 +364,4 @@ if scan_radio 2>/dev/null && ps_up && ! ps_is_5g_sa && ! cs_up; then
 fi
 pref_ok() { [ -n "$(preferred 2>/dev/null)" ]; }
 wait_for 15 1 pref_ok || log 'Preferred data APN not visible yet (non-fatal)'
-put transaction committed && put active_boot "$boot" && sync &&
-    log "Active: capability true, role=$APP, phone pid=$(pidof com.android.phone), CS=${CS_STATE:-unknown}(ps_only=${PS_ONLY:-unknown}), PS=${PS_STATE:-unknown}(${PS_TECH:-unknown})" || exit 1
+log "Active: capability true, role=$APP, phone pid=$(pidof com.android.phone), CS=${CS_STATE:-unknown}(ps_only=${PS_ONLY:-unknown}), PS=${PS_STATE:-unknown}(${PS_TECH:-unknown})"

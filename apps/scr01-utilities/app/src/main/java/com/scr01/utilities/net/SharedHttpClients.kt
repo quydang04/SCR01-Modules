@@ -111,11 +111,22 @@ object DohBootstrapDns : Dns {
 }
 
 /**
+ * IPv4-first DNS wrapper for Telegram endpoints so API calls do not stall
+ * on IPv6-broken mobile or VPN routes.
+ */
+object Ipv4FirstDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> =
+        Dns.SYSTEM.lookup(hostname).sortedBy { if (it is Inet4Address) 0 else 1 }
+}
+
+/**
  * Single shared OkHttpClient pool across DoH Forwarder and Telegram Bot.
  * Reuses HTTP/2 connections & thread pool to minimize RAM, CPU, and TLS handshakes.
  */
 object SharedHttpClients {
     private val dohConnectionPool = ConnectionPool(4, 45, TimeUnit.SECONDS)
+    private val telegramApiPool = ConnectionPool(4, 90, TimeUnit.SECONDS)
+    private val telegramPollPool = ConnectionPool(2, 60, TimeUnit.SECONDS)
 
     private val sharedClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -144,18 +155,44 @@ object SharedHttpClients {
         runCatching { dohConnectionPool.evictAll() }
     }
 
+    fun evictTelegramConnections() {
+        runCatching { telegramApiPool.evictAll() }
+        runCatching { telegramPollPool.evictAll() }
+    }
+
     val telegramApiClient: OkHttpClient by lazy {
         sharedClient.newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(25, TimeUnit.SECONDS)
+            .connectionPool(telegramApiPool)
+            .dns(Ipv4FirstDns)
+            .pingInterval(15, TimeUnit.SECONDS)
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
     }
 
     val telegramPollClient: OkHttpClient by lazy {
         sharedClient.newBuilder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(40, TimeUnit.SECONDS)
+            .connectionPool(telegramPollPool)
+            .dns(Ipv4FirstDns)
+            .pingInterval(15, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(28, TimeUnit.SECONDS)
+            .callTimeout(32, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    fun newFastTelegramClient(callTimeoutMs: Long): OkHttpClient {
+        val safeCallMs = callTimeoutMs.coerceIn(500L, 5_000L)
+        return telegramApiClient.newBuilder()
+            .connectTimeout(minOf(1_200L, safeCallMs), TimeUnit.MILLISECONDS)
+            .readTimeout(safeCallMs, TimeUnit.MILLISECONDS)
+            .writeTimeout(safeCallMs, TimeUnit.MILLISECONDS)
+            .callTimeout(safeCallMs, TimeUnit.MILLISECONDS)
+            .retryOnConnectionFailure(false)
             .build()
     }
 }

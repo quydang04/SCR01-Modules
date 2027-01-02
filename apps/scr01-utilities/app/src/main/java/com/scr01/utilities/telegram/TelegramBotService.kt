@@ -7,12 +7,17 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.scr01.utilities.MainActivity
 import com.scr01.utilities.R
+import com.scr01.utilities.net.SharedHttpClients
 import com.scr01.utilities.root.RootBridge
 import com.scr01.utilities.root.RootConnectionState
 import com.scr01.utilities.sms.SmsRepository
@@ -22,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -40,6 +45,50 @@ class TelegramBotService : Service() {
     private var pollJob: Job? = null
     private lateinit var prefs: TelegramSecurePrefs
     private var commandsRegistered = false
+    private var networkCallbackRegistered = false
+    private var lastVpnTransport: Boolean? = null
+    private val lastNetResetMs = AtomicLong(0L)
+    private val networkWakeChannel = Channel<Unit>(Channel.CONFLATED)
+
+    private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = notifyNetworkTransition()
+        override fun onLost(network: Network) = notifyNetworkTransition()
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+            notifyNetworkTransition()
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            val hasVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val prev = lastVpnTransport
+            lastVpnTransport = hasVpn
+            if (prev != null && prev != hasVpn) notifyNetworkTransition()
+        }
+    }
+
+    private fun notifyNetworkTransition() {
+        val now = SystemClock.elapsedRealtime()
+        val prev = lastNetResetMs.get()
+        if (now - prev < 500L || !lastNetResetMs.compareAndSet(prev, now)) return
+        SharedHttpClients.evictTelegramConnections()
+        sharedApi?.cancelActivePoll()
+        networkWakeChannel.trySend(Unit)
+    }
+
+    private fun registerNetworkCallbackIfNeeded() {
+        if (networkCallbackRegistered) return
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            cm.registerDefaultNetworkCallback(defaultNetworkCallback)
+            networkCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterNetworkCallbackIfNeeded() {
+        if (!networkCallbackRegistered) return
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(defaultNetworkCallback)
+        }
+        networkCallbackRegistered = false
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -62,8 +111,10 @@ class TelegramBotService : Service() {
         }
         if (prefs.getMode() == TelegramSecurePrefs.MODE_TWO_WAY) {
             updateNotification(getString(R.string.tw_tg_active, getString(R.string.tw_tg_mode_two_way)))
+            registerNetworkCallbackIfNeeded()
             startPolling()
         } else {
+            unregisterNetworkCallbackIfNeeded()
             stopPolling()
             updateNotification(getString(R.string.tw_tg_active, getString(R.string.tw_tg_mode_push)))
         }
@@ -89,10 +140,10 @@ class TelegramBotService : Service() {
 
         pollJob = scope.launch {
             var backoffIdx = 0
-            val backoffs = longArrayOf(5_000L, 10_000L, 30_000L, 60_000L, 300_000L)
+            val backoffs = longArrayOf(1_000L, 2_000L, 5_000L, 10_000L, 30_000L)
             while (isActive && prefs.isEnabled() && prefs.getMode() == TelegramSecurePrefs.MODE_TWO_WAY) {
                 val offset = prefs.getLastUpdateId() + 1L
-                val res = api.getUpdates(offset, 30)
+                val res = api.getUpdates(offset, 20)
                 res.onSuccess { updates ->
                     backoffIdx = 0
                     for (i in 0 until updates.length()) {
@@ -107,7 +158,7 @@ class TelegramBotService : Service() {
                 }.onFailure {
                     val waitMs = backoffs[backoffIdx.coerceAtMost(backoffs.lastIndex)]
                     backoffIdx++
-                    delay(waitMs)
+                    withTimeoutOrNull(waitMs) { networkWakeChannel.receive() }
                 }
             }
         }
@@ -115,7 +166,9 @@ class TelegramBotService : Service() {
 
     override fun onDestroy() {
         running.set(false)
+        unregisterNetworkCallbackIfNeeded()
         stopPolling()
+        networkWakeChannel.close()
         if (::prefs.isInitialized) prefs.flushUpdateIdNow()
         scope.cancel()
         super.onDestroy()
@@ -219,7 +272,7 @@ class TelegramBotService : Service() {
             context: Context,
             alertKey: String?,
             htmlMessage: String,
-            timeoutMs: Long = 3_000L
+            timeoutMs: Long = 1_400L
         ): Boolean {
             val appCtx = context.applicationContext
             val prefs = TelegramSecurePrefs.getInstance(appCtx)
@@ -227,7 +280,11 @@ class TelegramBotService : Service() {
             if (alertKey != null && !prefs.isAlertEnabled(alertKey, true)) return false
             return withContext(Dispatchers.IO) {
                 withTimeoutOrNull(timeoutMs) {
-                    getSharedApi(appCtx).sendMessage(prefs.getAllowedChatId(), htmlMessage).isSuccess
+                    getSharedApi(appCtx).sendMessageFast(
+                        prefs.getAllowedChatId(),
+                        htmlMessage,
+                        callTimeoutMs = timeoutMs
+                    ).isSuccess
                 } ?: false
             }
         }
@@ -235,7 +292,7 @@ class TelegramBotService : Service() {
         suspend fun notifyPowerActionSync(
             context: Context,
             isReboot: Boolean,
-            timeoutMs: Long = 3_000L
+            timeoutMs: Long = 1_200L
         ) {
             val now = SystemClock.elapsedRealtime()
             val prev = lastPowerNotifMs.get()

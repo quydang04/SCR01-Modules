@@ -132,6 +132,7 @@ class GuardForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        shuttingDown.set(false)
         running.set(true)
         RootBridge.init(applicationContext)
         DohAdblockController.attachServer(dohServer)
@@ -240,8 +241,10 @@ class GuardForegroundService : Service() {
     private fun startDohWatchdogIfNeeded() {
         if (dohWatchdogJob?.isActive == true) return
         dohWatchdogJob = scope.launch {
+            var consecutiveTimeouts = 0
             while (isActive) {
-                delay(DOH_WATCHDOG_INTERVAL_MS)
+                val sleepMs = DOH_WATCHDOG_INTERVAL_MS * (1L shl consecutiveTimeouts)
+                delay(sleepMs)
                 val cfg = DohAdblockController.loadConfig(this@GuardForegroundService)
                 if (!cfg.enabled) {
                     break
@@ -259,8 +262,14 @@ class GuardForegroundService : Service() {
                         arrayOf("verify"),
                         4_000
                     )
-                    if (verify?.isSuccess != true) {
-                        dohServer.ensureIptablesApplied()
+                    if (verify?.timedOut == true) {
+                        // Back off instead of re-applying iptables when netlink/rtnl_lock stalls
+                        consecutiveTimeouts = (consecutiveTimeouts + 1).coerceAtMost(4)
+                    } else {
+                        consecutiveTimeouts = 0
+                        if (verify?.isSuccess != true) {
+                            dohServer.ensureIptablesApplied()
+                        }
                     }
                 }
             }
@@ -364,8 +373,12 @@ class GuardForegroundService : Service() {
         softApReapplyJob = null
         stopDohWatchdog()
         safetyTimerJob?.cancel()
-        // Synchronously clear iptables redirect rules before closing socket & cancelling scope
-        dohServer.stopAndClearRules(clearOnlyIfApplied = true)
+        // During device shutdown skip slow iptables shell-out; kernel tears down RAM netfilter tables.
+        if (shuttingDown.get()) {
+            dohServer.stopSocketsOnly()
+        } else {
+            dohServer.stopAndClearRules(clearOnlyIfApplied = true)
+        }
         DohAdblockController.attachServer(null)
         scope.cancel()
         super.onDestroy()
@@ -412,6 +425,11 @@ class GuardForegroundService : Service() {
         private const val EXTRA_WIFI_AP_STATE = "wifi_state"
         private const val WIFI_AP_STATE_ENABLED = 13
         private val running = AtomicBoolean(false)
+        private val shuttingDown = AtomicBoolean(false)
+
+        fun markShuttingDown() {
+            shuttingDown.set(true)
+        }
 
         fun isRunning(): Boolean = running.get()
 

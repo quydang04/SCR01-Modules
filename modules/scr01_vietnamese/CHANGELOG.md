@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.2 (2027-01-02)
+- Increased `wait_lock_free "$SMS_LOCK"` timeout from `30s` to `90s` in `apply.sh`.
+- Guarded ephemeral `vi-VN` locale broadcast in `sync_ephemeral_vietnamese_locale()` to wait up to `15s` for `.scr01_sms_receive.lock` to be free and `com.android.phone` to be running, preventing `LOCALE_CHANGED` ANR cascades during telephony restart.
+
 ## v1.2.1 (2027-01-02)
 - Increased polling interval from `1s` to `2s` in `wait_lock_free()` and `reset_idmap2d()` to cut boot-time SELinux audit overhead.
 

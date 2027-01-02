@@ -1,3 +1,11 @@
+## v1.0.4 (2027-01-02)
+
+- Wait up to `45s` for `com.scr01.scroot`'s `AutoRootService` / `ManualFlowGuardService` to finish before bind-mounting `SystemUI.apk`, preventing a 1-second race against SCRoot's post-root launcher integration receipt commit.
+
+## v1.0.3 (2027-01-02)
+
+- Increased `wait_lock_free "$SMS_LOCK"` timeout from `30s` to `90s` in `apply.sh` so `SystemUI` is not restarted while `scr01_sms_receive` is converging `com.android.phone`.
+
 ## v1.0.2 (2027-01-02)
 
 - Increased polling interval from `1s` to `2s` in `wait_lock_free()` and `restart_systemui()` to cut boot-time SELinux audit overhead.

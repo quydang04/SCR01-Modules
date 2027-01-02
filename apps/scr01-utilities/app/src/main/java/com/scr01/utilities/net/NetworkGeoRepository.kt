@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.Inet4Address
@@ -156,28 +157,43 @@ object NetworkGeoRepository {
             if (isCacheValid(curFp, force)) {
                 return@withLock cached!!.copy(localIpv4 = curV4, localIpv6 = curV6)
             }
-            val result = coroutineScope {
-                val geoDef = async(Dispatchers.IO) { fetchGeo() }
-                val v4Def = async(Dispatchers.IO) { fetchPlainIp(IPV4_URLS, isIpv6 = false) }
-                val v6Def = async(Dispatchers.IO) { fetchPlainIp(IPV6_URLS, isIpv6 = true) }
+            val result = withTimeoutOrNull(4_500L) {
+                coroutineScope {
+                    val geoDef = async(Dispatchers.IO) { fetchGeo() }
+                    val v4Def = async(Dispatchers.IO) { fetchPlainIp(IPV4_URLS, isIpv6 = false) }
+                    val v6Def = if (curV6 != null) {
+                        async(Dispatchers.IO) { fetchPlainIp(IPV6_URLS, isIpv6 = true) }
+                    } else null
 
-                val geo = geoDef.await()
-                val pubV4 = v4Def.await() ?: geo?.ip?.takeIf { it.contains('.') && !it.contains(':') }
-                val pubV6 = v6Def.await() ?: curV6
+                    val geo = geoDef.await()
+                    val pubV4 = v4Def.await() ?: geo?.ip?.takeIf { it.contains('.') && !it.contains(':') }
+                    val pubV6 = v6Def?.await() ?: curV6
 
-                NetworkIpGeoInfo(
-                    localIpv4 = curV4,
-                    localIpv6 = curV6,
-                    publicIpv4 = pubV4,
-                    publicIpv6 = pubV6,
-                    isp = geo?.isp,
-                    asn = geo?.asn,
-                    city = geo?.city,
-                    country = geo?.country,
-                    countryCode = geo?.countryCode,
-                    fetchedAtMs = System.currentTimeMillis()
-                )
-            }
+                    NetworkIpGeoInfo(
+                        localIpv4 = curV4,
+                        localIpv6 = curV6,
+                        publicIpv4 = pubV4,
+                        publicIpv6 = pubV6,
+                        isp = geo?.isp,
+                        asn = geo?.asn,
+                        city = geo?.city,
+                        country = geo?.country,
+                        countryCode = geo?.countryCode,
+                        fetchedAtMs = System.currentTimeMillis()
+                    )
+                }
+            } ?: NetworkIpGeoInfo(
+                localIpv4 = curV4,
+                localIpv6 = curV6,
+                publicIpv4 = cached?.publicIpv4,
+                publicIpv6 = cached?.publicIpv6 ?: curV6,
+                isp = cached?.isp,
+                asn = cached?.asn,
+                city = cached?.city,
+                country = cached?.country,
+                countryCode = cached?.countryCode,
+                fetchedAtMs = System.currentTimeMillis()
+            )
             // Only cache for full 5m if at least one remote endpoint succeeded
             if (result.publicIpv4 != null || result.isp != null) {
                 cached = result

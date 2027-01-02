@@ -43,7 +43,7 @@ die() { log "$*"; exit 1; }
 fail() { printf '%s\n' "$*" >&2; return 1; }
 say() { if command -v ui_print >/dev/null 2>&1; then ui_print "$*"; else printf '%s\n' "$*"; fi; }
 module_on() { [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ]; }
-run() { timeout -k 1s 15s "$@" 6>&- 7>&- 8>&- 9>&-; }
+run() { timeout -k 1s 15s "$@" 5>&- 6>&- 7>&- 8>&- 9>&-; }
 need_tools() {
     for t in nsenter sha256sum timeout getprop id cmd pm dumpsys content pidof readlink ls awk grep sync mount umount flock chcon chmod rm mkdir; do
         command -v "$t" >/dev/null 2>&1 || { fail "Missing tool: $t"; return 1; }
@@ -81,8 +81,15 @@ view_hash() {
     h=$(run nsenter -t "$1" -m -- sha256sum "${2:-$TARGET}" 2>/dev/null) && [ -n "$h" ] && printf '%s\n' "${h%%[[:space:]]*}"
 }
 firmware_guard() { [ "$(id -u)" = 0 ] && [ "$(getprop ro.build.fingerprint)" = "$FIRMWARE" ]; }
+run_lock() {
+    exec 5> "$ROOT/data/adb/.scr01_sms_receive.run.lock" && flock -n 5 || { fail 'Another module instance is running'; return 1; }
+}
 lock() {
     exec 9> "$ROOT/data/adb/.scr01_sms_receive.lock" && flock -n 9 || { fail 'Another module transaction is running'; return 1; }
+}
+unlock() {
+    flock -u 9 2>/dev/null || true
+    exec 9>&-
 }
 
 resolve_target_app() {
@@ -112,6 +119,49 @@ uptime_s() {
 rmnet_has_ip() {
     awk '$1=="rmnet0"{f=1; exit} END{exit !f}' "$PROC/net/route" 2>/dev/null ||
         awk '$6=="rmnet0" && $4=="00"{f=1; exit} END{exit !f}' "$PROC/net/if_inet6" 2>/dev/null
+}
+# Lock-free sysfs/procfs check: confirm rmnet0 has no IP and all rmnet* have IFF_UP cleared.
+all_rmnet_down() {
+    rmnet_has_ip && return 1
+    for _rf in /sys/class/net/rmnet*/flags; do
+        [ -r "$_rf" ] || continue
+        _fv=
+        IFS= read -r _fv < "$_rf" 2>/dev/null || continue
+        case "$_fv" in
+            *[13579bdfBDF]) return 1 ;;
+        esac
+    done
+    return 0
+}
+radio_is_off() {
+    _ss=$(run dumpsys telephony.registry 2>/dev/null | grep -m1 'mServiceState=') || return 1
+    printf '%s\n' "$_ss" | grep -q 'mVoiceRegState=3(POWER_OFF)' &&
+        printf '%s\n' "$_ss" | grep -q 'mDataRegState=3(POWER_OFF)'
+}
+radio_is_on() {
+    _ss=$(run dumpsys telephony.registry 2>/dev/null | grep -m1 'mServiceState=') || return 1
+    printf '%s\n' "$_ss" | grep -q 'mDataRegState=' &&
+        ! printf '%s\n' "$_ss" | grep -q 'POWER_OFF'
+}
+# ITelephony$Stub.TRANSACTION_setRadioPower = 18 on SCR01KDU1AVK2 framework.jar.
+# Cleanly powers down/up cellular radio (tearing down rmnet0 + rmnet1 IMS) without
+# enabling Airplane Mode or disturbing Wi-Fi/Hotspot (swlan0)/Bluetooth.
+set_cell_radio_power() {
+    _out=$(run su 1000 -c "service call phone 18 i32 $1" 2>&1) || return 1
+    printf '%s\n' "$_out" | grep -Eq '(Parcel\([[:space:]]*00000000[[:space:]]+00000001|0x00000000:[[:space:]]+00000000[[:space:]]+00000001)'
+}
+# Work around Linux 4.14 + MediaTek ccci_ccmni NETDEV_TX_BUSY livelock:
+# attaching noqueue_qdisc (tx_queue_len=0 + root qdisc reset) ensures the kernel
+# drops excess TX packets when rmnet is dormant/closing instead of raising
+# NET_TX_SOFTIRQ forever and deadlocking rtnl_lock in dev_deactivate_many().
+apply_rmnet_noqueue() {
+    for _if in rmnet0 rmnet1 rmnet2 rmnet3 rmnet4 rmnet5 rmnet6 rmnet7; do
+        [ -w "/sys/class/net/$_if/tx_queue_len" ] || continue
+        printf '0\n' > "/sys/class/net/$_if/tx_queue_len" 2>/dev/null || continue
+        if ! run /system/bin/tc qdisc show dev "$_if" 2>/dev/null | grep -q 'qdisc noqueue '; then
+            run /system/bin/tc qdisc replace dev "$_if" root noqueue >/dev/null 2>&1 || true
+        fi
+    done
 }
 
 # Hybrid CS + PS radio helpers (isemtelephony transaction 27 adapted from
@@ -345,7 +395,7 @@ lift_overlay() {
         case "$(view_hash "$pid")" in
             "$CANDIDATE") ;;
             "$ORIGINAL")
-                nsenter -t "$pid" -m -- mount -o bind "$PAYLOAD" "$TARGET" 6>&- 7>&- 8>&- 9>&- &&
+                nsenter -t "$pid" -m -- mount -o bind "$PAYLOAD" "$TARGET" 5>&- 6>&- 7>&- 8>&- 9>&- &&
                 [ "$(view_hash "$pid")" = "$CANDIDATE" ] || return 1
                 changed=1
                 ;;
@@ -406,7 +456,7 @@ apply_viettel_ims() {
         [ -n "$v_id" ] && case " $v_seen " in *" $v_id "*) continue;; esac
         if [ "$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET")" != "$v_want" ]; then
             put viettel_ims_bound 1 || return 1
-            nsenter -t "$v_pid" -m -- mount -o bind "$VIETTEL_IMS_JSON" "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- || return 1
+            nsenter -t "$v_pid" -m -- mount -o bind "$VIETTEL_IMS_JSON" "$VIETTEL_IMS_TARGET" 5>&- 6>&- 7>&- 8>&- 9>&- || return 1
             [ "$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET")" = "$v_want" ] || return 1
             v_changed=1
         fi
@@ -463,7 +513,7 @@ drop_viettel_ims() {
         if [ -n "$v_want" ]; then
             v_h=$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET" 2>/dev/null || true)
             while [ "$v_h" = "$v_want" ] && [ "$v_n" -lt 4 ]; do
-                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
+                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 5>&- 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
                 v_unmounted=1
                 [ -d "$PROC/$v_pid" ] || continue 2
                 v_h=$(view_hash "$v_pid" "$VIETTEL_IMS_TARGET" 2>/dev/null || true)
@@ -473,7 +523,7 @@ drop_viettel_ims() {
             [ -n "$v_h" ] && [ "$v_h" != "$v_want" ] && v_done="$v_done $v_id"
         else
             while awk -v t="$VIETTEL_IMS_TARGET" '{if($5==t) found=1} END{exit !found}' "$PROC/$v_pid/mountinfo" 2>/dev/null && [ "$v_n" -lt 4 ]; do
-                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
+                nsenter -t "$v_pid" -m -- umount -l "$VIETTEL_IMS_TARGET" 5>&- 6>&- 7>&- 8>&- 9>&- 2>/dev/null || break
                 v_unmounted=1
                 [ -d "$PROC/$v_pid" ] || continue 2
                 v_n=$((v_n + 1))
@@ -589,7 +639,7 @@ ensure_fossify() {
     ("${KSU_BUSYBOX:-$ROOT/data/adb/ksu/bin/busybox}" wget -q -O "$staged" "$FOSSIFY_URL" 2>/dev/null || wget -q -O "$staged" "$FOSSIFY_URL" 2>/dev/null) &&
         [ -f "$staged" ] && [ ! -L "$staged" ] || { rm -f "$staged"; say 'Download failed; install Fossify Messages manually and reboot'; return 1; }
     [ "$(hash "$staged")" = "$FOSSIFY_SHA" ] || { rm -f "$staged"; say 'Downloaded Fossify APK hash mismatch'; return 1; }
-    out=$(timeout -k 5s 180s pm install -r --user 0 "$staged" 6>&- 7>&- 8>&- 9>&- 2>&1)
+    out=$(timeout -k 5s 180s pm install -r --user 0 "$staged" 5>&- 6>&- 7>&- 8>&- 9>&- 2>&1)
     rc=$?
     rm -f "$staged"
     [ "$rc" = 0 ] && apk=$(pkg_apk "$APP") && case "$out" in *Success*) true;; *) false;; esac && [ "$(hash "$apk")" = "$FOSSIFY_SHA" ] && {

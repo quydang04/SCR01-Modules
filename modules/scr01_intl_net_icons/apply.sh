@@ -42,8 +42,21 @@ if overview_enabled; then
     sleep 2
 fi
 
+# Wait out SCRoot's AutoRootService / ManualFlowGuardService so SCRoot finishes
+# committing its launcher integration receipt before we bind-mount SystemUI.apk.
+w=0
+while [ "$w" -lt 45 ]; do
+    [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+    _sr=$("$TIMEOUT" -k 1s 10s dumpsys activity services com.scr01.scroot 2>/dev/null || true)
+    if ! printf '%s\n' "$_sr" | grep -Eq 'ServiceRecord.*(AutoRootService|ManualFlowGuardService)'; then
+        break
+    fi
+    sleep 2
+    w=$((w + 2))
+done
+
 # Avoid racing SCR01-SMS-Receive boot transaction if it is actively running
-wait_lock_free "$SMS_LOCK" 30 || log "warning: scr01_sms_receive lock still held after 30s; continuing"
+wait_lock_free "$SMS_LOCK" 90 || log "warning: scr01_sms_receive lock still held after 90s; continuing"
 
 # CRITICAL: generate/verify payloads BEFORE bind-mounting because /data uses shared mount propagation
 ensure_generated_payloads || exit 1

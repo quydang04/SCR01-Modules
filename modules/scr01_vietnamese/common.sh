@@ -582,6 +582,15 @@ sync_ephemeral_vietnamese_locale() {
             if [ "$ephem" = "1" ] || [ "$pending" = "1" ]; then
                 put_system_setting_if_changed scr01_vi_restore_pending 0
                 if [ "$has_utils" = 1 ]; then
+                    # Avoid broadcasting LOCALE_CHANGED while SMS module is restarting com.android.phone.
+                    _pw=0
+                    while [ "$_pw" -lt 15 ]; do
+                        if lock_is_free "$SMS_LOCK" && pidof com.android.phone >/dev/null 2>&1; then
+                            break
+                        fi
+                        sleep 1
+                        _pw=$((_pw + 1))
+                    done
                     am broadcast -n com.scr01.utilities/.service.PostBootStartReceiver -a com.scr01.utilities.ACTION_APPLY_EPHEMERAL_LOCALE --es locale "$want_loc" --receiver-include-background >/dev/null 2>&1 || true
                     _w=0
                     applied_ok=0

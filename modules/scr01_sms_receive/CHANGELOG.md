@@ -1,3 +1,25 @@
+## 0.2.3 (2027-01-02)
+
+- **Permanent kernel workaround for MediaTek `ccci_ccmni` `NETDEV_TX_BUSY` / `rtnl_lock` deadlock**:
+  - Added `apply_rmnet_noqueue()` in `common.sh` setting `tx_queue_len=0` and attaching `noqueue_qdisc` (`tc qdisc replace dev <if> root noqueue`) on `rmnet0..rmnet7` so dormant/closing bearers drop excess TX packets instead of raising `NET_TX_SOFTIRQ` infinitely and deadlocking `rild` `dev_close()` on `rtnl_lock`.
+  - Applied in `apply.sh` fast-path, right after `lock`, after radio power-down, and after `rmnet0` recovery.
+  - Increased settle wait after `radio_and_rmnet_down` to `3s` (and cellular radio cycle wait to `4s`) for clean carrier EPC/IMS teardown, and extended post-restart `rmnet0` stability check from `2s` to `8s`.
+
+## 0.2.2 (2027-01-02)
+
+- **Fixed `rmnet0` `tx_busy` / `rild` `rtnl_lock` deadlock on `com.android.phone` restart**:
+  - Added lock-free `all_rmnet_down()`, `radio_is_off()`, `radio_is_on()`, and `set_cell_radio_power()` (`ITelephony.setRadioPower` transaction `18`) in `common.sh`.
+  - Powers down cellular radio cleanly before `kill -TERM com.android.phone` so both `rmnet0` (default) and `rmnet1` (IMS) detach before Samsung `RILC` restarts `rild`, without touching Wi-Fi/Hotspot (`swlan0`) or Bluetooth.
+  - Waits for `rild` PID rollover and removes the stale `gsm.sim.state=LOADED` race from `phone_up()`; replaces `airplane-mode` fallback recovery with cellular-only `set_cell_radio_power 0/1`.
+  - Guards activation-time `open_cs` (`isemtelephony 27`) until `rmnet0` is up and settled (`sleep 2`) so it does not collide with initial IMS PDN negotiation.
+
+## 0.2.1 (2027-01-02)
+
+- **Fixed boot-time lock starvation and `com.android.phone` / SystemUI / locale race**:
+  - Split single-instance run lock (`.scr01_sms_receive.run.lock` on FD `5`) from cross-module coordination lock (`.scr01_sms_receive.lock` on FD `9`), and closed FD `5` in `run()`, `ensure_fossify()`, and `nsenter` mount/umount helpers.
+  - `apply.sh` no longer holds `.scr01_sms_receive.lock` during `boot_ready` wait or post-commit `open_cs` / `pref_ok` waits; `unlock()` releases the coordination lock right after committing `transaction=committed` and `active_boot`.
+  - Moved SMS role bootstrap to run **after** `com.android.phone` reloads `config_sms_capable=true` so non-destructive `cmd role add-role-holder` succeeds without falling back to `pm disable-user/enable` (which previously killed `com.scr01.utilities` services and extended lock hold time).
+
 ## 0.2.0 (2027-01-02)
 
 - Added **Hybrid IMS + CS (`CS + PS`) layer** adapted from `storevani/SmartRouterScr01-Community` (MIT):

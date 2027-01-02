@@ -741,7 +741,22 @@ class Scr01RootService : RootService() {
         }
     }
 
+    private fun getSystemPropertyFast(key: String): String = runCatching {
+        val sp = Class.forName("android.os.SystemProperties")
+        sp.getMethod("get", String::class.java, String::class.java).invoke(null, key, "") as? String ?: ""
+    }.getOrDefault("")
+
     private fun handlePrepareLocaleShutdown(): CommandResultParcel {
+        val fastProp = getSystemPropertyFast("persist.sys.locale").trim()
+        val fastSet = runCatching {
+            android.provider.Settings.System.getString(applicationContext.contentResolver, "system_locales")
+        }.getOrNull()?.trim().orEmpty()
+        val ephem = runCatching {
+            android.provider.Settings.System.getString(applicationContext.contentResolver, "scr01_vi_ephemeral_mode")
+        }.getOrNull()?.trim().orEmpty()
+        if (fastProp == "en-US" && fastSet == "en-US" && (ephem == "1" || !readLiveLocaleTag().startsWith("vi", ignoreCase = true))) {
+            return CommandResultParcel(0, "already_pinned:en-US", "", false)
+        }
         return handlePinSafeBootLocale(arrayOf("pin"))
     }
 

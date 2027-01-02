@@ -69,4 +69,19 @@ class TelegramSecurityTest {
         assertTrue("/block" in TelegramCommandRouter.REMOVED_COMMANDS)
         assertTrue("/sh" in TelegramCommandRouter.BANNED_COMMANDS)
     }
+
+    @Test
+    fun fastTelegramClientClampsTimeoutsAndDoesNotRetry() {
+        val fast = com.scr01.utilities.net.SharedHttpClients.newFastTelegramClient(1_200L)
+        assertEquals(1_200, fast.callTimeoutMillis)
+        assertEquals(1_200, fast.connectTimeoutMillis)
+        assertEquals(1_200, fast.readTimeoutMillis)
+        assertEquals(false, fast.retryOnConnectionFailure)
+
+        val clampedLow = com.scr01.utilities.net.SharedHttpClients.newFastTelegramClient(50L)
+        assertEquals(500, clampedLow.callTimeoutMillis)
+        assertEquals(500, clampedLow.connectTimeoutMillis)
+
+        com.scr01.utilities.net.SharedHttpClients.evictTelegramConnections()
+    }
 }

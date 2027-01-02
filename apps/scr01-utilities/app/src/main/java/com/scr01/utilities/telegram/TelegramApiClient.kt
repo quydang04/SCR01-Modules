@@ -1,14 +1,21 @@
 package com.scr01.utilities.telegram
 
 import com.scr01.utilities.net.SharedHttpClients
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class TelegramApiClient(private val tokenProvider: () -> String) {
 
@@ -38,7 +45,16 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
         return "https://api.telegram.org/file/bot$tok"
     }
 
-    fun getUpdates(offset: Long, timeoutSec: Int = 30): Result<JSONArray> = runCatching {
+    private fun executeWithSingleRetry(req: Request): Response {
+        return try {
+            shortClient.newCall(req).execute()
+        } catch (first: IOException) {
+            SharedHttpClients.evictTelegramConnections()
+            shortClient.newCall(req).execute()
+        }
+    }
+
+    fun getUpdates(offset: Long, timeoutSec: Int = 20): Result<JSONArray> = runCatching {
         val url = "${baseUrl()}/getUpdates?timeout=$timeoutSec&offset=$offset&allowed_updates=%5B%22message%22,%22callback_query%22%5D"
         val req = Request.Builder().url(url).get().build()
         val call = pollClient.newCall(req)
@@ -71,12 +87,54 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
             .url("${baseUrl()}/sendMessage")
             .post(payload.toString().toRequestBody(jsonType))
             .build()
-        shortClient.newCall(req).execute().use { resp ->
+        executeWithSingleRetry(req).use { resp ->
             val bodyStr = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) error("HTTP ${resp.code}")
             JSONObject(bodyStr).optJSONObject("result")?.optLong("message_id")
         }
     }.recoverCatching { throw IllegalStateException(TelegramAuditLogger.redact(it.message ?: "Send failed")) }
+
+    suspend fun sendMessageFast(
+        chatId: String,
+        text: String,
+        callTimeoutMs: Long = 1_400L,
+        parseMode: String? = "HTML"
+    ): Result<Long?> = runCatching {
+        val payload = JSONObject()
+            .put("chat_id", chatId)
+            .put("text", text.take(4000))
+            .put("disable_web_page_preview", true)
+        if (!parseMode.isNullOrBlank()) payload.put("parse_mode", parseMode)
+        val req = Request.Builder()
+            .url("${baseUrl()}/sendMessage")
+            .post(payload.toString().toRequestBody(jsonType))
+            .build()
+        val call = SharedHttpClients.newFastTelegramClient(callTimeoutMs).newCall(req)
+        suspendCancellableCoroutine<Long?> { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        response.use { resp ->
+                            val bodyStr = resp.body?.string().orEmpty()
+                            if (!resp.isSuccessful) {
+                                if (cont.isActive) cont.resumeWithException(IllegalStateException("HTTP ${resp.code}"))
+                                return
+                            }
+                            val msgId = JSONObject(bodyStr).optJSONObject("result")?.optLong("message_id")
+                            if (cont.isActive) cont.resume(msgId)
+                        }
+                    } catch (t: Throwable) {
+                        if (cont.isActive) cont.resumeWithException(t)
+                    }
+                }
+            })
+        }
+    }.recoverCatching { throw IllegalStateException(TelegramAuditLogger.redact(it.message ?: "Fast send failed")) }
 
     fun editMessageText(
         chatId: String,
@@ -96,7 +154,7 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
             .url("${baseUrl()}/editMessageText")
             .post(payload.toString().toRequestBody(jsonType))
             .build()
-        shortClient.newCall(req).execute().use { resp ->
+        executeWithSingleRetry(req).use { resp ->
             if (resp.isSuccessful) return@use true
             val bodyStr = resp.body?.string().orEmpty()
             // Treat unchanged text gracefully when user taps Refresh quickly
@@ -138,7 +196,7 @@ class TelegramApiClient(private val tokenProvider: () -> String) {
             .url("${baseUrl()}/answerCallbackQuery")
             .post(payload.toString().toRequestBody(jsonType))
             .build()
-        shortClient.newCall(req).execute().use { resp -> resp.isSuccessful }
+        executeWithSingleRetry(req).use { resp -> resp.isSuccessful }
     }
 
     fun sendDocument(chatId: String, file: File, caption: String = ""): Result<Boolean> = runCatching {

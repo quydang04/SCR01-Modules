@@ -224,7 +224,7 @@ if mod_enabled "$INTL_ICONS_DIR"; then
 fi
 
 # Avoid racing SCR01-SMS-Receive overlay transaction
-wait_lock_free "$SMS_LOCK" 30 || log "warning: scr01_sms_receive lock still held; continuing"
+wait_lock_free "$SMS_LOCK" 90 || log "warning: scr01_sms_receive lock still held after 90s; continuing"
 
 # --- 2. Clean RRO overlays for SystemUI & framework-res (values-vi only) ---
 # Fast idempotent check: skip disable/reset/re-enable ONLY when both APKs are

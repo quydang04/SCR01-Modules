@@ -237,7 +237,13 @@ class DohProxyServer {
             rulesApplied = false
         }
         // 2. Close sockets & cancel loops
+        stopSocketsOnly()
+    }
+
+    /** Closes local sockets and clears in-memory state with zero root/shell calls (used on device shutdown). */
+    fun stopSocketsOnly() {
         running = false
+        rulesApplied = false
         udpJob?.cancel(); udpJob = null
         tcpJob?.cancel(); tcpJob = null
         runCatching { udpSocket?.close() }; udpSocket = null

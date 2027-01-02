@@ -90,24 +90,22 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 pending?.finish()
                 return
             }
+            GuardForegroundService.markShuttingDown()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    if (File(KSU_GLUE_SYSFS).isDirectory) {
-                        RootBridge.init(appCtx)
-                        val connected = if (RootBridge.isConnected()) {
-                            true
-                        } else {
-                            withTimeoutOrNull(1_200L) {
-                                RootBridge.state.first { it == RootConnectionState.CONNECTED }
-                                true
-                            } ?: false
+                    withTimeoutOrNull(1_500L) {
+                        val localeJob = launch {
+                            if (File(KSU_GLUE_SYSFS).isDirectory && RootBridge.isConnected()) {
+                                RootBridge.exec(StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN, timeoutMs = 1_000)
+                            }
                         }
-                        if (connected) {
-                            RootBridge.exec(StructuredCommands.CMD_PREPARE_LOCALE_SHUTDOWN, timeoutMs = 1_500)
+                        val tgJob = launch {
+                            if (TelegramSecurePrefs.isEnabledFast(appCtx)) {
+                                TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 1_200L)
+                            }
                         }
-                    }
-                    if (TelegramSecurePrefs.isEnabledFast(appCtx)) {
-                        TelegramBotService.notifyPowerActionSync(appCtx, isReboot = false, timeoutMs = 2_000L)
+                        localeJob.join()
+                        tgJob.join()
                     }
                 } finally {
                     pending?.finish()
